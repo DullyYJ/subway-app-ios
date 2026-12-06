@@ -147,6 +147,10 @@ struct TmapNode: View {
 
     private var pins: [TMPin] { tmParse(node.d["pts"] as? [[String: Any]] ?? []) }
     private var live: Bool { node.num("live", 0) > 0 }
+    /// s492 고르는 지도(pk — 출퇴근 장소 팝업): 끌기 · 두 손가락 확대 · ± 단추, 한 번 누르면 그 자리 '위도|경도|' 를 엔진이 준 행동과 함께 보낸다(안드로이드 ScreenView tmPick).
+    private var pk: Bool { node.num("pk", 0) > 0 && !live }
+    /// 고르는 지도의 가운데 · 배율 — 고를 때마다 엔진이 화면을 새로 주어도 앞 화면의 자리를 지킨다(안드로이드 keepV). 팝업을 새로 열면 비운다.
+    static var pkKeep: TM.View? = nil
     private var height: CGFloat {
         var th = CGFloat(node.num("h", 200))
         let hv = node.num("hv", 0)
@@ -195,6 +199,7 @@ struct TmapNode: View {
         if key == sig { return }
         sig = key
         var v = TM.View(); v.w = Double(size.width); v.h = Double(size.height)
+        if pk, let k = TmapNode.pkKeep, abs(k.w - v.w) < 0.5, abs(k.h - v.h) < 0.5 { vw = k; focus = -1; label = false; return }
         let fpad = node.num("fp", 0)
         if fpad > 0 && !live {
             var all = ps; for q in path() { var p = TMPin(); p.la = Double(q.x); p.lo = Double(q.y); all.append(p) }
@@ -221,16 +226,17 @@ struct TmapNode: View {
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, sz in draw(ctx, sz, ps) }
                     .frame(width: size.width, height: h)
-                if live { chrome(size) }
+                if live || pk { chrome(size) }
             }
             .frame(width: size.width, height: h)
             .background(tmBg)
             .clipShape(RoundedRectangle(cornerRadius: radius))
             .contentShape(Rectangle())
-            .modifier(TmGestures(live: live, vw: $vw, dragBase: $dragBase, pinchBase: $pinchBase, tap: { tap($0, size, ps) },
+            .modifier(TmGestures(live: live || pk, high: pk, vw: $vw, dragBase: $dragBase, pinchBase: $pinchBase, tap: { tap($0, size, ps) },
                                  began: { p in holdBegin(p) }, cancel: { holdTask?.cancel(); holdTask = nil }, ended: { holdEnd() }))
             .overlay(alignment: .bottom) { if node.num("bl", 0) > 0 { Rectangle().fill(pal.color("border") ?? .gray).frame(height: 1) } }
             .onAppear { setup(size) }
+            .onChange(of: "\(vw.cla),\(vw.clo),\(vw.zoom),\(vw.w)") { _ in if pk { TmapNode.pkKeep = vw } }
             .onChange(of: geo.size.width) { _ in setup(CGSize(width: geo.size.width, height: h)) }
             .onChange(of: pins.map { "\($0.la),\($0.lo),\($0.k),\($0.n)" }.joined()) { _ in setup(size) }
             .onChange(of: node.num("foc", -1)) { f in
@@ -243,6 +249,18 @@ struct TmapNode: View {
 
     // MARK: 누름
     private func tap(_ pt: CGPoint, _ size: CGSize, _ ps: [TMPin]) {
+        if pk {
+            let bsz: CGFloat = 30, bm: CGFloat = 10, bx = size.width - bm - bsz, by = size.height - bm - 2 * bsz
+            if pt.x >= bx && pt.x < bx + bsz && pt.y >= by && pt.y < by + 2 * bsz {
+                var v = vw; v.zoomBy(pt.y < by + bsz ? 1 : -1, v.w / 2, v.h / 2); vw = v; return
+            }
+            let (la, lo) = vw.toLatLng(Double(pt.x), Double(pt.y))
+            guard abs(la) <= 85, abs(lo) <= 180, let m = node.d["act"] as? [String: Any] else { return }
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            var d = m; d["a"] = d["a"] ?? "call"; d["t"] = String(format: "%.6f|%.6f|", la, lo)
+            if let a = Action(d) { host.handle(a) }
+            return
+        }
         if live {
             let bsz: CGFloat = 30, bm: CGFloat = 10, bx = size.width - bm - bsz, by = size.height - bm - 2 * bsz
             if pt.x >= bx && pt.x < bx + bsz && pt.y >= by && pt.y < by + 2 * bsz {
@@ -375,6 +393,8 @@ struct TmapNode: View {
 
 private struct TmGestures: ViewModifier {
     let live: Bool
+    var high = false          // 고르는 지도(pk)는 안내창의 스크롤보다 먼저 손가락을 받는다
+
     @Binding var vw: TM.View
     @Binding var dragBase: TM.View?
     @Binding var pinchBase: TM.View?
@@ -384,8 +404,7 @@ private struct TmGestures: ViewModifier {
     var ended: () -> Bool = { false }          // 꾹 눌러 이미 행동을 보냈으면 true — 손을 뗄 때 누름(tap)으로 치지 않는다
     func body(content: Content) -> some View {
         if live {
-            content
-                .gesture(DragGesture(minimumDistance: 0).onChanged { g in
+            let drag = DragGesture(minimumDistance: 0).onChanged { g in
                     began(g.startLocation)
                     if abs(g.translation.width) < 4 && abs(g.translation.height) < 4 && dragBase == nil { return }
                     cancel()
@@ -396,14 +415,17 @@ private struct TmGestures: ViewModifier {
                     dragBase = nil
                     let held = ended()
                     if !moved && !held { tap(g.location) }
-                })
-                .simultaneousGesture(MagnificationGesture().onChanged { s in
-                    cancel()
-                    if pinchBase == nil { pinchBase = vw }
-                    var v = pinchBase!; v.zoomBy(log2(Double(s)), v.w / 2, v.h / 2); vw = v
-                }.onEnded { _ in pinchBase = nil })
+                }
+            if high { content.highPriorityGesture(drag).simultaneousGesture(pinch) } else { content.gesture(drag).simultaneousGesture(pinch) }
         } else {
             content.onTapGesture { tap(.zero) }
         }
+    }
+    private var pinch: some Gesture {
+        MagnificationGesture().onChanged { s in
+                    cancel()
+                    if pinchBase == nil { pinchBase = vw }
+                    var v = pinchBase!; v.zoomBy(log2(Double(s)), v.w / 2, v.h / 2); vw = v
+                }.onEnded { _ in pinchBase = nil }
     }
 }

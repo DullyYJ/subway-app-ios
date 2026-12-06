@@ -54,6 +54,12 @@ struct RootView: View {
                 if let c = host.cmPop {          // 출·퇴근 시각 고르기 팝업(바깥을 누르면 취소)
                     DlgCard(screen: c, pal: pal) { _ in host.actPublisher.send(Host.TabAction(tab: "community", a: "call", v: "tp.cancel", id: "", key: "")) }
                 }
+                if let w = host.wlPop {          // 남은 시간 알림 추가·수정 팝업(바깥을 누르면 취소 — 안드로이드 soft 팝업)
+                    DlgCard(screen: w, pal: pal) { _ in host.actPublisher.send(Host.TabAction(tab: "community", a: "call", v: "wl.cancel", id: "", key: "")) }
+                }
+                if let c = host.cpkPop {          // 출퇴근 장소 고르기(지도 + 입력칸) 팝업(바깥을 누르면 취소)
+                    DlgCard(screen: c, pal: pal) { _ in host.actPublisher.send(Host.TabAction(tab: "community", a: "call", v: "cpk.cancel", id: "", key: "")) }
+                }
                 if let m = host.menuPop {          // 설정 알림 · 편의 기능 팝업(바깥을 누르면 닫힘)
                     DlgCard(screen: m, pal: pal) { _ in host.actPublisher.send(Host.TabAction(tab: "community", a: "call", v: "pg.back", id: "", key: "")) }
                 }
