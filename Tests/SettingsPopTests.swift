@@ -44,6 +44,15 @@ final class SettingsPopTests: XCTestCase {
         XCTAssertEqual(o["sam"] as? Int, 0)
         XCTAssertEqual(o["ig"] as? Int, 0)
         XCTAssertEqual(o["rl"] as? Int, 0)
+        XCTAssertEqual(o["nloud"] as? Int, 0)
+        let l = SetPop.facts(np: [:], denied: false, ovl: true, granted: true, rl: true, loud: true)
+        XCTAssertEqual((try XCTUnwrap(JSONSerialization.jsonObject(with: Data(l.utf8)) as? [String: Any]))["nloud"] as? Int, 1)          // s487 무음일 때도 소리
+    }
+    func testAlarmToneIsWav() {
+        let d = RideAlarm.tone(sec: 0.5, rate: 8000)
+        XCTAssertEqual(d.count, 44 + 4000 * 2)
+        XCTAssertEqual(String(data: d.prefix(4), encoding: .ascii), "RIFF")
+        XCTAssertEqual(String(data: d.subdata(in: 8..<12), encoding: .ascii), "WAVE")
     }
     func testFrameMatchesAndroidDialog() throws {
         let f = SetPop.frame(try screen())
