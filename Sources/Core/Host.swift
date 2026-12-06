@@ -42,6 +42,10 @@ final class Host: ObservableObject {
     @Published var cmPop: Screen? = nil
     /// 설정 '알림 · 편의 기능' 가운데 팝업(설정 화면이 열고 닫는다 — 안드로이드 openSetPage 의 notif · conv).
     @Published var menuPop: Screen? = nil
+    /// 설정 남은 시간 알림 추가·수정 팝업(엔진 p=wl — 안드로이드 openSetPage("wl")). 설정 화면이 열고 닫는다(바깥을 누르면 취소).
+    @Published var wlPop: Screen? = nil
+    /// 출퇴근 장소 고르기 팝업(엔진 p=cpk, 지도 + 입력칸 — 안드로이드 openSetPage("cpk"), s491). 바깥을 누르면 취소.
+    @Published var cpkPop: Screen? = nil
     /// 설정 하위 화면(하차 추천 시험 · 위젯 안내 · 약관 …) — 안드로이드는 창 전체를 덮는 화면(뒤로 가기 단추 하나)이라 RootView 가 맨 위 층으로 그린다.
     @Published var setSub: Screen? = nil
     @Published var setSubOpen = false
@@ -130,7 +134,7 @@ final class Host: ObservableObject {
             else if let v = a.v, Host.isKidsCall(v) { actPublisher.send(TabAction(tab: "kids", a: "call", v: v, id: a.id ?? "", key: a.key ?? "", t: a.t ?? "")) }
             else if let v = a.v, v.hasPrefix("cmb.") { cmbAct(v) }
             else if let v = a.v, v.hasPrefix("cm.") || v.hasPrefix("pk.") || v.hasPrefix("tp.") { actPublisher.send(TabAction(tab: "community", a: "call", v: v, id: a.id ?? "", key: a.key ?? "")) }
-            else if let v = a.v, v.hasPrefix("cc.") || v.hasPrefix("nw.") || v.hasPrefix("ch.") || v == "saveId" || v == "clearId" || v.hasPrefix("pol.") || v.hasPrefix("pg.") || v.hasPrefix("arr.") || v == "errlog" { actPublisher.send(TabAction(tab: "community", a: "call", v: v, id: a.id ?? "", key: a.key ?? "", t: a.t ?? "")) }
+            else if let v = a.v, v.hasPrefix("cc.") || v.hasPrefix("nw.") || v.hasPrefix("ch.") || v == "saveId" || v == "clearId" || v.hasPrefix("pol.") || v.hasPrefix("pg.") || v.hasPrefix("arr.") || v.hasPrefix("wl.") || v.hasPrefix("cpk.") || v == "errlog" { actPublisher.send(TabAction(tab: "community", a: "call", v: v, id: a.id ?? "", key: a.key ?? "", t: a.t ?? "")) }
             else if let v = a.v, v.hasPrefix("fm.") { actPublisher.send(TabAction(tab: "food", a: "call", v: v, id: a.id ?? "", key: a.key ?? "")) }
             else if let v = a.v, v.hasPrefix("bd.") || v.hasPrefix("wr.") { actPublisher.send(TabAction(tab: "community", a: "call", v: v, id: a.id ?? "", key: a.key ?? "")) }
             else if let v = a.v, v.hasPrefix("mp.") || v.hasPrefix("br.") || v.hasPrefix("mr.") { actPublisher.send(TabAction(tab: "map", a: "call", v: v, id: a.id ?? "", key: a.key ?? "")) }

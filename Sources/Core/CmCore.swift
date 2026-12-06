@@ -59,10 +59,22 @@ final class CmCore {
     static func nameKey(_ k: String) -> String { "cm_" + k.lowercased() }
     static func place(_ k: String) -> String { get(nameKey(k), "") }
     static func geoKey(_ k: String) -> String { nameKey(k) + "_g" }
-    /// 장소 저장. geo 는 버스정류장일 때만("위도,경도,1") — 지하철역 · 직접 입력은 없음(역은 엔진이 이름으로 찾는다).
-    static func setPlace(_ k: String, _ name: String, _ geo: (Double, Double)?) {
+    /// 출퇴근 준비 출발지 구역 반경(m) — 안드로이드 CmCore.K_RAD/rad. 100~1000 밖이거나 숫자가 아니면 기본 200.
+    static let kRad = "cm_rad", radDef = 200, radMin = 100, radMax = 1000
+    static func rad() -> Int {
+        guard let r = Int(get(kRad, "").trimmingCharacters(in: .whitespaces)), r >= radMin, r <= radMax else { return radDef }
+        return r
+    }
+    /// 장소 저장. geo: "위도,경도,1"(버스정류장) · "위도,경도,2"(s491 지점 — 지도에서 고른 곳 · 장소 검색, 엔진에 pt:true). 지하철역 · 직접 입력은 없음(역은 엔진이 이름으로 찾는다).
+    static func setPlace(_ k: String, _ name: String, _ geo: (Double, Double)?, kind: Int = 1) {
         put(nameKey(k), name)
-        put(geoKey(k), geo.map { "\($0.0),\($0.1),1" } ?? "")
+        put(geoKey(k), geo.map { "\($0.0),\($0.1),\(kind == 2 ? 2 : 1)" } ?? "")
+    }
+    /// 저장된 좌표 (위도, 경도, 종류 1 버스 · 2 지점) — 없거나 깨졌으면 nil.
+    static func placeGeo(_ k: String) -> (Double, Double, Int)? {
+        let p = get(geoKey(k), "").split(separator: ",", omittingEmptySubsequences: false).map { String($0) }
+        guard p.count == 3, let la = Double(p[0]), let lo = Double(p[1]) else { return nil }
+        return (la, lo, p[2].trimmingCharacters(in: .whitespaces) == "2" ? 2 : 1)
     }
     /// 엔진에 보낼 장소 {nm,lat?,lng?,bus?} — 이름이 비면 nil.
     static func placeJson(_ k: String) -> String? {
@@ -72,7 +84,7 @@ final class CmCore {
         let g = get(geoKey(k), "")
         if !g.isEmpty {
             let p = g.split(separator: ",").map { String($0) }
-            if p.count == 3, let la = Double(p[0]), let lo = Double(p[1]) { b += ",\"lat\":\(la),\"lng\":\(lo),\"bus\":true" }
+            if p.count == 3, let la = Double(p[0]), let lo = Double(p[1]) { b += ",\"lat\":\(la),\"lng\":\(lo)" + (p[2].trimmingCharacters(in: .whitespaces) == "2" ? ",\"pt\":true" : ",\"bus\":true") }
         }
         return b + "}"
     }
