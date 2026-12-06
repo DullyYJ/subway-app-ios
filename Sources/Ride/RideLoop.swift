@@ -70,6 +70,7 @@ final class RideLoop: NSObject, ObservableObject, CLLocationManagerDelegate {
         mgr.showsBackgroundLocationIndicator = true
         mgr.startUpdatingLocation()
         running = true
+        PrepWatch.shared.stopForRide()                       // 탑승 안내가 시작되면 출퇴근 준비는 끈다(안드로이드 PrepService.stop)
         save()
         task = Task { [weak self] in await self?.loop() }
     }
@@ -348,9 +349,11 @@ final class RideLoop: NSObject, ObservableObject, CLLocationManagerDelegate {
         let c = UNMutableNotificationContent()
         c.title = (a["title"] as? String) ?? "길동무"
         c.body = (a["body"] as? String) ?? ""
-        c.sound = .default
+        let loud = RideAlarm.on()
+        c.sound = loud ? nil : .default                       // '무음일 때도 소리'를 켰으면 앱이 직접 울린다(겹쳐 두 번 울리지 않게 알림 소리는 뺀다)
         c.interruptionLevel = .timeSensitive
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: key, content: c, trigger: nil))
+        if loud { RideAlarm.ring() }
     }
 }
 

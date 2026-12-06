@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import UserNotifications
+import WidgetKit
 
 /// 출퇴근 브리핑 알림 — 예약과 보내기 (안드로이드 native/shell/CommuteAlarm.java 에 해당).
 ///
@@ -20,6 +21,37 @@ enum CommuteAlarm {
     private static var pending: (String, String, String, Bool)? = nil          // 앱이 꺼진 채 알림을 눌러 열렸을 때(종류, 제목, 본문, 새 글인가)
 
     static func nowMs() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
+
+    // MARK: 알림 단추(안드로이드 CommuteAlarm.show 의 [출근하기]/[퇴근하기] · s490 [출근 준비]/[퇴근 준비] · 준비 결과 [경로 보기])
+    nonisolated static let catMorn = "cm.morn", catEve = "cm.eve", catMornP = "cm.morn.p", catEveP = "cm.eve.p", catRes = "cm.res", catWait = "cm.wait"
+    nonisolated static let actGo = "cm.go", actPrep = "cm.prep", actStop = "cm.stop"
+    private static var pendingGo: String? = nil
+    /// 앱이 켜질 때 한 번: 알림 종류마다 단추를 정해 둔다(단추 모양은 알림을 걸 때 categoryIdentifier 로 고른다).
+    nonisolated static func registerCategories() {
+        func go(_ k: String) -> UNNotificationAction { UNNotificationAction(identifier: actGo, title: k == "eve" ? "퇴근하기" : "출근하기", options: [.foreground]) }
+        func prep(_ k: String) -> UNNotificationAction { UNNotificationAction(identifier: actPrep, title: k == "eve" ? "퇴근 준비" : "출근 준비", options: [.foreground]) }
+        let res = UNNotificationAction(identifier: actGo, title: "경로 보기", options: [.foreground])
+        let stop = UNNotificationAction(identifier: actStop, title: "취소", options: [.destructive])
+        UNUserNotificationCenter.current().setNotificationCategories([
+            UNNotificationCategory(identifier: catMorn, actions: [go("morn")], intentIdentifiers: []),
+            UNNotificationCategory(identifier: catEve, actions: [go("eve")], intentIdentifiers: []),
+            UNNotificationCategory(identifier: catMornP, actions: [go("morn"), prep("morn")], intentIdentifiers: []),
+            UNNotificationCategory(identifier: catEveP, actions: [go("eve"), prep("eve")], intentIdentifiers: []),
+            UNNotificationCategory(identifier: catRes, actions: [res], intentIdentifiers: []),
+            UNNotificationCategory(identifier: catWait, actions: [stop], intentIdentifiers: []),
+        ])
+    }
+    /// 브리핑 알림의 단추 묶음 — 출근/퇴근 알림에만 [출근 준비]를 달고, 도착지가 없으면 달지 않는다(안드로이드 PrepService.button).
+    static func category(_ kind: String) -> String {
+        let eve = kind == "eve"
+        return PrepCore.destName(eve ? "eve" : "morn").isEmpty ? (eve ? catEve : catMorn) : (eve ? catEveP : catMornP)
+    }
+    /// 알림의 [출근하기]/[퇴근하기]/[경로 보기] — 앱이 열리면 곧바로 경로탐색(화면이 아직 없으면 적어 두었다가).
+    static func go(kind: String) {
+        if let h = host { startRoute(kind: kind, host: h) } else { pendingGo = kind }
+    }
+    /// 알림의 [출근 준비]/[퇴근 준비].
+    static func prep(kind: String) { PrepWatch.shared.arm(kind, host: host) }
     static func title(_ kind: String) -> String { kind == "eve" ? "퇴근길 브리핑" : "출근길 브리핑" }
     static let genericBody = "눌러서 오늘의 날씨 · 혼잡도 · 준비물을 확인해 보세요."
 
@@ -45,6 +77,19 @@ enum CommuteAlarm {
             if st == 200, let t = CmCore.parseBrief(d) { return t }
         }
         return nil
+    }
+
+    /// 위젯이 읽는 설정(출퇴근 시각 · 요일 · 남은 시간 글 · 내 알림)을 App Group 에 적고 위젯을 새로 그리게 한다(안드로이드 gwSync).
+    /// App Group 이 서명에 없으면(무료 Apple ID) WidgetShare 가 아무것도 안 한다.
+    private static var shareSig = ""
+    static func shareWidget() {
+        guard WidgetShare.available else { return }
+        let sig = "\(CmCore.morn())|\(CmCore.eve())|\(CmCore.days())|\(CmCore.on())|\(WlCore.left())|\(WlCore.itemsJson())"
+        if sig == shareSig { return }                                  // 바뀐 게 없으면 위젯을 다시 그리게 하지 않는다(위젯 갱신 횟수 아끼기)
+        shareSig = sig
+        WidgetShare.writeCommute(morn: CmCore.morn(), eve: CmCore.eve(), days: CmCore.days(), on: CmCore.on())
+        WidgetShare.writeLeft(on: WlCore.left() == 1, wl: WlCore.itemsJson())
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     // MARK: 예약
@@ -81,6 +126,7 @@ enum CommuteAlarm {
                 c.body = isFresh ? fresh!.1 : genericBody
                 c.sound = .default
                 c.userInfo = ["cm": kind, "t": c.title, "b": c.body, "fresh": isFresh]
+                c.categoryIdentifier = category(kind)
                 let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: Date(timeIntervalSince1970: Double(t) / 1000))
                 let req = UNNotificationRequest(identifier: "cm.\(kind).\(i)", content: c, trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))
                 try? await center.add(req)
@@ -90,6 +136,7 @@ enum CommuteAlarm {
 
     /// 앱이 앞으로 올 때: 켜져 있으면 알림 창을 다시 민다(가까운 알림 본문도 새로).
     static func refresh() {
+        shareWidget()                                                  // 앱을 열 때 위젯 설정도 맞춘다(처음 한 번 · 다른 곳에서 바뀐 것)
         guard CmCore.on() else { return }
         Task { await reschedule() }
     }
@@ -106,6 +153,7 @@ enum CommuteAlarm {
         let c = UNMutableNotificationContent()
         c.title = tb.0; c.body = tb.1; c.sound = .default
         c.userInfo = ["cm": tb.2, "t": tb.0, "b": tb.1, "fresh": true]
+        c.categoryIdentifier = category(tb.2)
         try? await center.add(UNNotificationRequest(identifier: "cm.test", content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)))
     }
 
@@ -116,6 +164,7 @@ enum CommuteAlarm {
     }
     static func attach(_ h: Host) {
         host = h
+        if let g = pendingGo { pendingGo = nil; pending = nil; startRoute(kind: g, host: h); return }
         if let p = pending { pending = nil; h.cmbOpen(kind: p.0, title: p.1, body: p.2, fresh: p.3) }
     }
 
@@ -185,7 +234,13 @@ final class NotifRouter: NSObject, UNUserNotificationCenterDelegate {
         let kind = (info["cm"] as? String) ?? ""
         let t = (info["t"] as? String) ?? "", b = (info["b"] as? String) ?? ""
         let fresh = (info["fresh"] as? Bool) ?? false
+        let act = response.actionIdentifier
         completionHandler()
-        if !kind.isEmpty { Task { @MainActor in CommuteAlarm.opened(kind: kind, title: t, body: b, fresh: fresh) } }
+        if act == CommuteAlarm.actStop { Task { @MainActor in PrepWatch.shared.finish("user") }; return }
+        if (info["prep"] as? String) != nil { return }                                       // 준비 중 알림 자체를 눌렀다 — 앱만 연다
+        if kind.isEmpty { return }
+        if act == CommuteAlarm.actGo { Task { @MainActor in CommuteAlarm.go(kind: kind) }; return }
+        if act == CommuteAlarm.actPrep { Task { @MainActor in CommuteAlarm.prep(kind: kind) }; return }
+        Task { @MainActor in CommuteAlarm.opened(kind: kind, title: t, body: b, fresh: fresh) }
     }
 }
