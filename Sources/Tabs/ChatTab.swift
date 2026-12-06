@@ -127,6 +127,7 @@ final class ChatModel: ObservableObject {
         await fetch()
         var fails = 0
         while !Task.isCancelled {
+            if UIApplication.shared.applicationState != .active { try? await Task.sleep(nanoseconds: 2_000_000_000); continue }          // s497: 뒤에 있으면 롱폴을 쉰다(안드로이드 소통방 박자 멈춤)
             let s = sel
             let all = s == "all"
             let since = all ? sinceG : (sinceR[s] ?? 0)

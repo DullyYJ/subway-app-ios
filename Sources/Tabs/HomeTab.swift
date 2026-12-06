@@ -704,8 +704,9 @@ struct HomeTab: View {
         }
         .arrivalFade(m.screen != nil)
         .task { LocationStore.shared.start(); await m.rloadPrefetch(); await m.load(); await m.startDemo(host: host) }
-        .task { while !Task.isCancelled { try? await Task.sleep(nanoseconds: 30_000_000_000); m.tick() } }
-        .task { while !Task.isCancelled { await m.pollTalks(); try? await Task.sleep(nanoseconds: 5_000_000_000) } }
+        // s497: 앱이 뒤에 있으면(탑승 안내 · 출퇴근 준비로 살아 있어도) 홈 박자 · 새 대화 받기는 쉰다 — 앞으로 오면 다음 박자에 이어서
+        .task { while !Task.isCancelled { try? await Task.sleep(nanoseconds: 30_000_000_000); if UIApplication.shared.applicationState == .active { m.tick() } } }
+        .task { while !Task.isCancelled { if UIApplication.shared.applicationState == .active { await m.pollTalks() }; try? await Task.sleep(nanoseconds: 5_000_000_000) } }
         .onReceive(host.actPublisher) { x in
             guard x.tab == "home" else { return }
             if x.a == "input" { m.typed(x.key, x.v) }

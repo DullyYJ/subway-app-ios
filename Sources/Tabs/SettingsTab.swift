@@ -31,7 +31,7 @@ final class SettingsModel: ObservableObject {
         let rl = ud.string(forKey: "ride_log_off") == "1" ? 0 : 1
         let cm = CmCore.on() ? 1 : 0
         // cmi/cmh/cmf: 출퇴근 브리핑을 설정 화면 안에 펼친다(안드로이드 ShellCore.settingsFacts). pgs: 이 앱이 열 수 있는 하위 화면(나머지 줄은 엔진이 감춘다)
-        return "{\"id\":\(Json.q(id)),\"np\":{\(np)},\"ovl\":0,\"sam\":0,\"samw\":0,\"cm\":\(cm),\"cmi\":1,\"cmh\":1,\"cmf\":\(CmCore.inlineFacts()),\"errn\":0,\"pgs\":[\"cm\",\"arr\",\"notif\",\"conv\"],\"rl\":\(rl),\"th\":\(Json.q(theme))}"
+        return "{\"id\":\(Json.q(id)),\"np\":{\(np)},\"ovl\":0,\"sam\":0,\"samw\":0,\"cm\":\(cm),\"cmi\":1,\"cmh\":1,\"cmf\":\(CmCore.inlineFacts()),\"cmm\":1,\"errn\":0,\(WlCore.settingsFacts()),\"pgs\":[\"cm\",\"arr\",\"notif\",\"conv\",\"wl\"],\"rl\":\(rl),\"th\":\(Json.q(theme))}"
     }
     private func url(_ p: String? = nil) -> String {
         let f = facts().addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
@@ -59,7 +59,7 @@ final class SettingsModel: ObservableObject {
     }
     private func cmApply(_ r: Int, host: Host) {
         let c = CmCore.shared
-        if r & CmCore.R.resched != 0 { Task { await CommuteAlarm.reschedule() } }
+        if r & CmCore.R.resched != 0 { Task { await CommuteAlarm.reschedule() }; CommuteAlarm.shareWidget() }
         if r & CmCore.R.test != 0 { host.say("브리핑을 만드는 중이에요"); Task { await CommuteAlarm.sendPreview(host: host) }; return }
         if c.sub == "tp" { loadTp(host: host); return }                 // 시각 고르기는 가운데 팝업
         if host.cmPop != nil { host.cmPop = nil }
@@ -102,6 +102,158 @@ final class SettingsModel: ObservableObject {
             }
         }
     }
+    // MARK: 남은 시간 알림 카드 · 추가/수정 팝업(안드로이드 ShellActivity.wlMainAct · wlAct · wlSync, s486) — 글 · 모양 · 시각 계산은 엔진, 여기는 값을 적고 다시 그린다
+    private var wlSeq = 0
+    private func wlMainAct(_ a: String, _ v: String?, _ key: String?, on: Bool, host: Host) {
+        let r = WlCore.mainAct(a, v, key, on: on)
+        if r == WlCore.R.toggle { wlSync(); Task { await load() }; return }
+        if r == WlCore.R.full { host.say("남은 시간 알림은 6개까지 만들 수 있어요"); return }
+        if r == WlCore.R.open { host.clearField("wln"); loadWl(host: host) }
+    }
+    private func loadWl(host: Host) {
+        wlSeq += 1; let my = wlSeq
+        Task {
+            if let d = try? await Net.request("GET", CommuteAlarm.pageUrl("wl", WlCore.pageFacts()), timeout: 9), let sc = try? Screen.parse(d) {
+                if my == wlSeq { host.wlPop = sc }
+            } else if host.wlPop == nil { host.say("설정을 열지 못했어요") }
+        }
+    }
+    private func wlAct(_ v: String, host: Host) {
+        let r = WlCore.act(v, nameField: ud.string(forKey: "field.wln"))
+        if r == WlCore.R.render { loadWl(host: host); return }
+        if r == WlCore.R.close { wlSeq += 1; host.wlPop = nil; host.clearField("wln"); return }
+        if r == WlCore.R.saved || r == WlCore.R.full {
+            wlSeq += 1; host.wlPop = nil; host.clearField("wln")
+            if r == WlCore.R.full { host.say("남은 시간 알림은 6개까지 만들 수 있어요") }
+            wlSync(); Task { await load() }
+        }
+    }
+    /// 내 알림 · 스위치가 바뀌었다 — 위젯이 읽는 설정을 다시 적는다(WidgetShare, 위젯이 못 읽는 기기면 그냥 지나간다).
+    private func wlSync() { CommuteAlarm.shareWidget() }
+
+    // MARK: 출퇴근 장소 고르기 팝업(지도 + 입력칸 — 안드로이드 ShellActivity.cpkOpen · cpkText · cpkFetch · cpkAct · cpkName, s491~s493)
+    //   모양 · 지하철 후보 · 핀 자리는 엔진(settings.js cpk), 고르는 값은 CpkCore, 여기는 버스 · 장소 찾기와 동 이름 받기
+    private var cpkSeq = 0, cpkLoadSeq = 0
+    private var cpkTask: Task<Void, Never>? = nil
+    private func cpkOpen(_ k: String, host: Host) {
+        let g = LocationStore.shared.last.map { ($0.coordinate.latitude, $0.coordinate.longitude) }
+        guard CpkCore.shared.begin(k, gps: g) else { return }
+        TmapNode.pkKeep = nil
+        loadCpk(host: host)
+    }
+    private func loadCpk(host: Host) {
+        cpkLoadSeq += 1; let my = cpkLoadSeq
+        Task {
+            if let d = try? await Net.request("GET", CommuteAlarm.pageUrl("cpk", CpkCore.shared.pageFacts()), timeout: 9), let sc = try? Screen.parse(d) {
+                if my == cpkLoadSeq, CpkCore.shared.open { host.cpkPop = sc }
+            } else if host.cpkPop == nil { host.say("설정을 열지 못했어요") }
+        }
+    }
+    private func cpkText(_ value: String, host: Host) {
+        typed["cpkq"] = value
+        cpkTask?.cancel()
+        cpkTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            guard !Task.isCancelled, let self = self, CpkCore.shared.open, host.cpkPop != nil else { return }
+            let r = CpkCore.shared.onText(value)
+            if r & CpkCore.R.render != 0 { self.loadCpk(host: host) }                  // 지하철역 후보는 엔진이 바로
+            if r & CpkCore.R.fetch != 0 { self.cpkFetch(CpkCore.shared.fetchQ(), host: host) }          // 버스정류장 · 장소는 찾아 오는 대로 한 번 더
+        }
+    }
+    private static func enc(_ s: String) -> String {
+        var cs = CharacterSet.alphanumerics; cs.insert(charactersIn: "-_.!~*'()")
+        return s.addingPercentEncoding(withAllowedCharacters: cs) ?? s
+    }
+    private static func suggest(_ kind: String, _ q: String, direct: String) async -> Data? {
+        if let d = try? await Net.request("GET", Servers.base + "/suggest?k=\(kind)&q=\(enc(q))", timeout: 5), !d.isEmpty { return d }
+        return try? await Net.request("GET", direct, timeout: 6)
+    }
+    private static func dnum(_ v: Any?) -> Double {
+        if let n = v as? NSNumber { return n.doubleValue }
+        if let s = v as? String, let d = Double(s) { return d }
+        return .nan
+    }
+    private func cpkFetch(_ q: String, host: Host) {
+        cpkSeq += 1; let my = cpkSeq
+        Task {
+            let busDirect = Servers.bus + "/tago?url=" + Self.enc("https://apis.data.go.kr/1613000/BusSttnInfoInqireService/getSttnNoList?serviceKey=&nodeNm=\(Self.enc(q))&_type=json")
+            let placeDirect = Servers.news + "/kakao-local?path=" + Self.enc("search/keyword.json") + "&qs=" + Self.enc("query=\(Self.enc(q))&size=5")
+            async let bd = Self.suggest("b", q, direct: busDirect)
+            async let pd = Self.suggest("p", q, direct: placeDirect)
+            let (b, p) = await (bd, pd)
+            var bus: [CpkCore.Cand] = [], pl: [CpkCore.Cand] = []
+            if let d = b, let o = Json.obj(d) as? [String: Any],
+               let items = (((o["response"] as? [String: Any])?["body"] as? [String: Any])?["items"]) as? [String: Any] {
+                let it = items["item"]
+                let l: [[String: Any]] = (it as? [[String: Any]]) ?? ((it as? [String: Any]).map { [$0] } ?? [])
+                for m in l {
+                    var c = CpkCore.Cand()
+                    c.n = (m["nodenm"] as? String) ?? (m["nodeNm"] as? String) ?? ""
+                    c.la = Self.dnum(m["gpslati"] ?? m["gpsLati"]); c.lo = Self.dnum(m["gpslong"] ?? m["gpsLong"])
+                    if let no = m["nodeno"] { c.a = "\(no)".replacingOccurrences(of: ".0", with: "", options: [.anchored, .backwards]) }
+                    bus.append(c)
+                }
+            }
+            if let d = p, let o = Json.obj(d) as? [String: Any], let docs = o["documents"] as? [[String: Any]] {
+                for m in docs {
+                    var c = CpkCore.Cand()
+                    c.n = m["place_name"] as? String ?? ""; c.la = Self.dnum(m["y"]); c.lo = Self.dnum(m["x"])
+                    let ra = m["road_address_name"] as? String ?? "", ad = m["address_name"] as? String ?? ""
+                    c.a = !ra.isEmpty ? ra : ad
+                    pl.append(c)
+                }
+            }
+            guard my == cpkSeq, CpkCore.shared.open, host.cpkPop != nil else { return }
+            if CpkCore.shared.setCands(q, bus: bus, pl: pl) { loadCpk(host: host) }
+        }
+    }
+    private func cpkAct(_ x: Host.TabAction, host: Host) {
+        let r = CpkCore.shared.act(x.v, id: x.id, t: x.t, field: typed["cpkq"])
+        if r & CpkCore.R.close != 0 { cpkLoadSeq += 1; host.cpkPop = nil; typed["cpkq"] = nil; return }
+        if r & CpkCore.R.saved != 0 {
+            cpkLoadSeq += 1; host.cpkPop = nil; typed["cpkq"] = nil
+            Task { await CommuteAlarm.reschedule() }
+            CommuteAlarm.shareWidget()
+            Task { await load() }
+            return
+        }
+        if r & CpkCore.R.render != 0 {
+            if x.v != "cpk.clear" && x.v != "cpk.go" {          // 후보 · 지도를 골랐다 — 키보드를 내려 입력칸이 고른 이름을 받게 한다
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            }
+            typed["cpkq"] = CpkCore.shared.q
+            loadCpk(host: host)
+        }
+        if r & CpkCore.R.name != 0, let s = CpkCore.shared.sel, let la = s.la, let lo = s.lo { cpkName(la, lo, host: host) }
+    }
+    /// 지도에서 누른 곳의 동 이름('○○동 부근')을 받아 이름 칸에 넣는다 — 못 받으면 '지도에서 고른 곳' 그대로(안드로이드 HcardsCore.dongUrl · parseDong).
+    private func cpkName(_ la: Double, _ lo: Double, host: Host) {
+        Task {
+            let qs = "x=" + String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), lo) + "&y=" + String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), la)
+            let u = Servers.news + "/kakao-local?path=" + Self.enc("geo/coord2regioncode.json") + "&qs=" + Self.enc(qs)
+            let d = try? await Net.request("GET", u, timeout: 5)
+            let dong = SettingsModel.parseDong(d)
+            if CpkCore.shared.open, host.cpkPop != nil, CpkCore.shared.nameFor(la, lo, dong: dong) { typed["cpkq"] = CpkCore.shared.q; loadCpk(host: host) }
+        }
+    }
+    /// 좌표→행정구역 답에서 동 이름 하나: 행정동(H) 3단계 > 법정동(B) 3단계 > 아무 문서 3단계 > 2단계(구·시). 못 읽으면 "".
+    nonisolated static func parseDong(_ d: Data?) -> String {
+        guard let d = d, let o = Json.obj(d) as? [String: Any], let docs = o["documents"] as? [Any] else { return "" }
+        var h3 = "", b3 = "", any3 = "", any2 = ""
+        for x in docs {
+            guard let m = x as? [String: Any] else { continue }
+            let t = (m["region_type"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+            let r3 = (m["region_3depth_name"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+            let r2 = (m["region_2depth_name"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+            if t == "H" && h3.isEmpty { h3 = r3 }
+            if t == "B" && b3.isEmpty { b3 = r3 }
+            if any3.isEmpty { any3 = r3 }
+            if any2.isEmpty { any2 = r2 }
+        }
+        let r = !h3.isEmpty ? h3 : !b3.isEmpty ? b3 : !any3.isEmpty ? any3 : any2
+        return r.count > 20 ? String(r.prefix(20)) : r
+    }
+
     // MARK: 하차 7분 전 추천 시험(안드로이드 ShellActivity.testReco · pageUrlArr) — 글은 엔진이 만들고, 앱은 그 시간대의 실제 알림과 같은 내용을 알림으로 띄워 줄 뿐
     private func arrFacts(stat: Bool, policy: Bool) -> String {
         var b = "{\"pf\":{\"nat\":true,\"nv\":true"
@@ -143,7 +295,7 @@ final class SettingsModel: ObservableObject {
         let np = Dictionary(uniqueKeysWithValues: SettingsModel.notif.map { ($0, ud.string(forKey: "np_" + $0) == "0" ? 0 : 1) })
         let st = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
         let ovl = SetPop.ovlOn(ud), gr = ActivityAuthorizationInfo().areActivitiesEnabled
-        return (SetPop.facts(np: np, denied: st == .denied, ovl: ovl, granted: gr, rl: ud.string(forKey: "ride_log_off") != "1"), ovl, gr)
+        return (SetPop.facts(np: np, denied: st == .denied, ovl: ovl, granted: gr, rl: ud.string(forKey: "ride_log_off") != "1", loud: ud.string(forKey: RideAlarm.kLoud) == "1"), ovl, gr)
     }
     private func openPop(_ p: String, host: Host) {
         popPage = p
@@ -195,12 +347,15 @@ final class SettingsModel: ObservableObject {
         switch x.a {
         case "input", "focus", "blur":
             if x.key.hasPrefix("cmp.") { cmText(String(x.key.dropFirst(4)), x.v, x.a, host: host) }
+            else if x.key == "cpkq", x.a == "input" { cpkText(x.v, host: host) }
         case "set":
+            if WlCore.owns("set", nil, x.key) { wlMainAct("set", nil, x.key, on: x.on, host: host); return }
             if x.key == "cm" { cmAct("set", nil, "cm", on: x.on, q: nil, host: host); return }
             if x.key == "ovl" { setOvl(x.on, host: host); return }
             if x.key.hasPrefix("n.") {
                 let k = String(x.key.dropFirst(2))
                 if SettingsModel.notif.contains(k) { ud.set(x.on ? "1" : "0", forKey: "np_" + k); Task { await load() }; reloadPop(host: host) }
+            } else if x.key == "nloud" { ud.set(x.on ? "1" : "0", forKey: RideAlarm.kLoud); reloadPop(host: host)          // s487: 무음일 때도 소리
             } else if x.key == "rl" { ud.set(x.on ? "0" : "1", forKey: "ride_log_off"); Task { await load() }; reloadPop(host: host) }
         case "sel":
             if x.v == "dark" || x.v == "pastel" { ud.set(x.v, forKey: "theme"); Task { await load() } }
@@ -212,6 +367,10 @@ final class SettingsModel: ObservableObject {
                 cmAct("call", x.v, nil, on: false, q: q, host: host)
                 return
             }
+            if WlCore.owns("call", x.v, nil) { wlMainAct("call", x.v, nil, on: false, host: host); return }
+            if x.v.hasPrefix("wl.") { wlAct(x.v, host: host); return }
+            if x.v.hasPrefix("cpk.open.") { cpkOpen(String(x.v.dropFirst(9)), host: host); return }
+            if x.v.hasPrefix("cpk.") { cpkAct(x, host: host); return }
             switch x.v {
             case "saveId":
                 let raw = ud.string(forKey: "field.cid") ?? ""

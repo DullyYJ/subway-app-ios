@@ -160,7 +160,7 @@ struct RouteSheet: View {
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 8_000_000_000)
-                route.pollPositions()
+                if UIApplication.shared.applicationState == .active { route.pollPositions() }          // s497: 뒤에 있으면 쉰다
             }
         }
     }

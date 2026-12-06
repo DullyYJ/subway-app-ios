@@ -13,9 +13,10 @@ enum SetPop {
     nonisolated static func ovlOn(_ ud: UserDefaults = .standard) -> Bool { ud.string(forKey: ovlOffKey) != "1" }
 
     /// 팝업 기기 사실(안드로이드 ShellCore.popFacts 와 같은 모양). sam · samw · ig 는 iOS 에 없는 것이라 0.
-    nonisolated static func facts(np: [String: Int], denied: Bool, ovl: Bool, granted: Bool, rl: Bool) -> String {
+    /// s487 nloud: '무음일 때도 소리'(저장 ride_loud) — 켜면 하차 · 환승 알림을 무음 스위치와 상관없이 앱이 직접 울린다(RideAlarm).
+    nonisolated static func facts(np: [String: Int], denied: Bool, ovl: Bool, granted: Bool, rl: Bool, loud: Bool = false) -> String {
         let n = ["arrive", "transfer", "arrive_reco"].map { "\"\($0)\":\(np[$0] ?? 1)" }.joined(separator: ",")
-        return "{\"np\":{\(n)},\"npd\":\(denied ? 1 : 0),\"ovl\":\(ovl ? 1 : 0),\"gr\":\(granted ? 1 : 0),\"sup\":1,\"sam\":0,\"samw\":0,\"ig\":0,\"rl\":\(rl ? 1 : 0)}"
+        return "{\"np\":{\(n)},\"npd\":\(denied ? 1 : 0),\"nloud\":\(loud ? 1 : 0),\"ovl\":\(ovl ? 1 : 0),\"gr\":\(granted ? 1 : 0),\"sup\":1,\"sam\":0,\"samw\":0,\"ig\":0,\"rl\":\(rl ? 1 : 0)}"
     }
 
     /// 팝업 바깥 틀: 가운데 · 너비 min(화면−44, 400) · 모서리 20 · 바탕 card · 바깥 흐림 0.68 · 바깥을 누르면 닫힘 — 안드로이드 Dialog 와 같은 값(DlgCard 가 그린다).
