@@ -41,7 +41,25 @@ final class MapModel: ObservableObject {
             body = b; restore(b)
         }
     }
-    init() { useCache() }
+    init() {
+        useCache()
+        BusReorder.shared.stop()
+        BusReorder.shared.commit = { [weak self] keys, perm in self?.reorder(keys, perm) }
+    }
+    /// 주변 정류장 카드를 끌어서 순서를 바꿨다(안드로이드 MapCore.reorderNear): 열쇠 목록을 저장해 다음 요청에 싣고(엔진이 그 순서로 그린다),
+    /// 이미 받아 둔 도착정보(a · t · g 번호)는 바뀐 순서대로 옮겨 두어 다시 받는 동안 비어 보이지 않게 한 뒤 곧바로 다시 그린다.
+    func reorder(_ keys: [String], _ perm: [Int]) {
+        guard mode == "bus", busView == "near", keys.count == perm.count, keys.count >= 2, keys.count <= 40,
+              Set(perm).count == perm.count, perm.allSatisfy({ $0 >= 0 && $0 < perm.count }), keys.allSatisfy({ !$0.isEmpty && $0.count <= 64 }) else { return }
+        ud.set(Json.text(keys), forKey: "map_busord")
+        func permute(_ m: inout [String: String], _ pre: String, _ stride: Int) {
+            var old: [[String?]] = []
+            for i in 0..<perm.count { old.append((0..<stride).map { m[pre + String(i * stride + $0)] }) }
+            for j in 0..<perm.count { for q in 0..<stride { let key = pre + String(j * stride + q); if let v = old[perm[j]][q] { m[key] = v } else { m.removeValue(forKey: key) } } }
+        }
+        for (pre, st) in [("a", 1), ("t", 1), ("g", 4)] { permute(&busRes, pre, st); permute(&arrStash, pre, st) }
+        Task { await load() }
+    }
 
     var mode: String { ud.string(forKey: "map_mode") == "subway" ? "subway" : "bus" }
     var reg: String { let r = ud.string(forKey: "map_reg") ?? "seoul"; return ["seoul", "busan", "daegu", "gwangju", "daejeon"].contains(r) ? r : "seoul" }
@@ -377,7 +395,7 @@ final class MapModel: ObservableObject {
 
     // MARK: 눌림
     func cat(_ v: String) {
-        if v.hasPrefix("m:") { ud.set(v.dropFirst(2) == "subway" ? "subway" : "bus", forKey: "map_mode"); busRes = [:]; body = nil }
+        if v.hasPrefix("m:") { ud.set(v.dropFirst(2) == "subway" ? "subway" : "bus", forKey: "map_mode"); busRes = [:]; body = nil; BusReorder.shared.stop() }
         else if v.hasPrefix("r:") { ud.set(String(v.dropFirst(2)), forKey: "map_reg"); ud.set("ALL", forKey: "map_flt") }
         else if v.hasPrefix("f:") { ud.set(String(v.dropFirst(2)), forKey: "map_flt") }
         else { return }
@@ -387,7 +405,7 @@ final class MapModel: ObservableObject {
     func call(_ v: String, host: Host) {
         if v == "mp.vw.near" || v == "mp.vw.fav" {
             let nv = String(v.dropFirst(6)); if nv == busView { return }
-            ud.set(nv, forKey: "map_busvw"); busSel = -1; retryN = 0; emptyN = 0; useCache(); Task { await load() }
+            ud.set(nv, forKey: "map_busvw"); busSel = -1; retryN = 0; emptyN = 0; BusReorder.shared.stop(); useCache(); Task { await load() }
         } else if v == "mp.find" {
             let q = (ud.string(forKey: "field.mq") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard q.filter({ !$0.isWhitespace }).count >= 2 else { return }
