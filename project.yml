@@ -30,6 +30,10 @@ targets:
     dependencies:
       - target: GildongmuLive
         embed: true
+    entitlements:
+      path: Resources/Gildongmu.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.dullyyj.subway.ios]          # 위젯 남은 시간 글이 앱 설정을 읽는다(서명에 없으면 WidgetShare 가 아무것도 안 한다)
     info:
       path: Resources/Info.plist
       properties:
@@ -47,7 +51,7 @@ targets:
         NSLocationAlwaysAndWhenInUseUsageDescription: 다른 앱을 쓰는 동안에도 경로 안내(도착·이동중)를 이어 가려고 위치를 사용해요.
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
-        UIBackgroundModes: [location]
+        UIBackgroundModes: [location, audio]          # audio: 탑승 안내 중 '무음일 때도 소리'(RideAlarm)를 뒤에서도 울린다
         ITSAppUsesNonExemptEncryption: false
     settings:
       base:
@@ -65,6 +69,10 @@ targets:
       - path: Resources/chars3d
         type: folder
         buildPhase: resources
+    entitlements:
+      path: Resources/GildongmuLive.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.dullyyj.subway.ios]
     info:
       path: Resources/Widget-Info.plist
       properties:

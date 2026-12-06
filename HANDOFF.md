@@ -1,12 +1,23 @@
 # 길동무 iOS — HANDOFF
 
-최종 갱신: 2026-11-27 (안드로이드와 똑같이 맞추기 세션 — 아래 '2026-11-27' 절)
+최종 갱신: 2026-12-06 (안드로이드 s485~s499 따라잡기 — 아래 '2026-12-06' 절)
 
 ## 한눈에
 - 부모 앱: 이 저장소(DullyYJ/subway-app-ios), SwiftUI. 안드로이드 원본은 DullyYJ/subway-app (branch native-shell).
 - 키즈 앱: DullyYJ/gildongmu-kids-ios (SwiftUI 1차 완성, 시뮬레이터 실행 확인: 가족대화·퀘스트·홈 장면·설정). CI가 이 저장소를 `parent/`로 받아 tools/vendor.sh로 Core·UI·Scene·chars3d를 복사해 쓴다.
 - 원칙: 앱은 그리기만, 계산은 엔진(서버). 화면 JSON은 Cloudflare Worker가 내려준다. 메인 스레드 부하 0.
 - 맥이 없으므로 모든 빌드는 GitHub Actions(macos-latest).
+
+## 2026-12-06 안드로이드 s485~s499 따라잡기 (YJ: "ios부분도 안드로이드와 똑같이 모든 부분을 구현해줘. 길동무 부터")
+- **서버 쪽(s488 · s489 · s498 · s499 탑승 알림 규칙 · 9호선 급행 · express 표시)**: iOS 탑승 루프는 /ride-standby 를 부르므로 운영 엔진(s499)이 그대로 적용된다 — 앱 변경 없음. s487 '타자마자 울림' · '새 경로가 옛 루프를 바꿈'(RideLoop.start 가 stop 부터)도 이미 같다.
+- **두덩 시트(s495 · s496)**: Resources/chars3d 의 dudung · _act · _intro · _pose 4장 교체(e0ceeaf).
+- **남은 시간 알림(s486, `Sources/Core/WlCore.swift`)**: 설정 첫 화면 사실에 `wlc · wleft · wl`, pgs 에 `wl`. 카드의 [+ 추가] · 항목 → `Host.wlPop`(DlgCard, 엔진 p=wl) · 이름 칸(`wln`) · 오전/오후 · 시 · 분 · 요일 · 저장/삭제. 저장하면 `CommuteAlarm.shareWidget`. 시험 `WlCoreTests`.
+- **출퇴근 장소 지도 팝업(s491 · s492 · s493, `CpkCore.swift`)**: 사실 `cmm:1` → 엔진이 네 칸을 `cpk.open.<k>` 단추로 → `Host.cpkPop`(엔진 p=cpk). 입력칸 `cpkq`(150ms 뒤 /suggest 버스 · 장소, 2글자 이상) · 후보 · 고르는 지도(tmap `pk:1`: 끌기 · 두 손가락 확대 · ± · 한 번 누르면 `cpk.map`, `TmapNode.pkKeep` 으로 다시 그려도 보던 자리 · 배율 유지) · 지도 점은 카카오 동 이름("○○동 부근"). 저장: 지하철 = 이름만 · 버스 `…,1` · 장소/지도 `…,2`(엔진에 `pt:true`, `CmCore.placeGeo`). 시험 `CpkCoreTests`.
+- **출퇴근 준비(s490, `PrepCore.swift` · `Sources/Ride/PrepWatch.swift`)**: 브리핑 알림에 단추 — 알림 종류(`categoryIdentifier`) `cm.morn` · `cm.eve`([출근하기]/[퇴근하기]) · 도착지가 있으면 `cm.morn.p` · `cm.eve.p`(+ [출근 준비]/[퇴근 준비]) · 결과 `cm.res`([경로 보기]) · 대기 `cm.wait`([취소]). `CommuteAlarm.registerCategories` 를 앱 시작 때 한 번. [출근 준비]는 앱을 여는 단추 → `PrepWatch.arm` 이 위치 받기 시작(`allowsBackgroundLocationUpdates` — '항상 허용' 없이 앱을 내려도 파란 표시와 함께 이어 받음). 판정 규칙(반경 `cm_rad` 기본 200m · 안이면 나갈 때 · 밖이면 들어올 때 · 정확도 > 반경/2 빼기 · 연속 2번 · 90분 · 간격 60/15/10초)은 안드로이드 PrepCore 그대로. 결과는 엔진 /commute-brief(eta:1) 글로 [경로 보기] 알림. 안드로이드의 계속 떠 있는 알림은 조용한 알림 한 장(`prep.wait`, interruptionLevel passive)으로 대신. 탑승 안내가 시작되면 끈다(`RideLoop.start` → `PrepWatch.stopForRide`). 앱이 완전히 꺼지면 되살리지 않는다(안드로이드와 같다). 시험 `PrepCoreTests`(PrepJvmTest 와 같은 값).
+- **위젯 남은 시간 글(s485 · s486 · s494, `Shared/WidgetLeft.swift` · `Shared/WidgetShare.swift` · `GwGeo.setSub`)**: 캐릭터 시계 위젯 시계 아래 '퇴근까지 00시간00분'(내 알림이면 '이름까지'). 앱이 App Group(`group.com.dullyyj.subway.ios`)에 설정(켬 · 출퇴근 시각 · 요일 · 내 알림)을 적고, 위젯이 엔진 /commute-alarm {op:'wscene', left:true, wl} 의 lt 를 받아(6시간 · 같은 설정이면 다시 안 받음 · 통신 실패 땐 받아 둔 것) 분마다 글을 바꾼다. 크기는 안드로이드 s494 와 같은 식(최대 26pt · 한 줄 · 좁은 세로형만 두 줄, 실제 글꼴로 폭을 잼). project.yml 에 두 대상 모두 App Group 권한을 넣었다. **★ 무료 Apple ID · 서명 없는 IPA(ipa.yml 은 CODE_SIGNING_ALLOWED=NO 라 권한이 바이너리에 안 들어감)에서는 그룹이 없어 글이 안 보인다** — 그때 앱 · 위젯의 다른 것은 그대로(`WidgetShare.available` 이 false 면 아무것도 안 함). 시험 `WidgetLeftTests`(WidgetLeftJvmTest 와 같은 값).
+- **무음일 때도 소리(s487 nloud, `Sources/Ride/RideAlarm.swift`)**: 알림 설정 팝업 사실에 `nloud`(저장 `ride_loud`) → 엔진이 스위치를 그린다. 켜면 탑승 알림의 알림 소리를 빼고 앱이 직접 오디오 재생 길(.playback — 무음 스위치 영향 없음)로 4초 '삐삐' + 진동. 아이폰은 무음 스위치 상태를 알 수 없어 소리 모드에서도 앱 소리로 울린다(두 번 울리지 않음). UIBackgroundModes 에 audio 추가.
+- **배터리(s497)**: 앱이 뒤에 있으면(탑승 안내 · 출퇴근 준비로 살아 있어도) 홈 30초 박자 · 새 대화 5초 · 소통방 롱폴 · 노선 위치 8초 박자를 쉰다(`applicationState == .active` 일 때만).
+- 위젯 공유 설정은 앱이 앞으로 올 때마다 · 출퇴근/내 알림을 바꿀 때 `CommuteAlarm.shareWidget`(바뀐 게 있을 때만 위젯 다시 그리기).
 
 ## 2026-11-27 안드로이드와 똑같이 맞추기 (YJ: "모든 기능 똑같이 · 맥북 없이 IPA 로 설치해서 시험")
 - **IPA**: `.github/workflows/ipa.yml` — main 푸시마다 서명 없는 실기기 IPA 를 만들어 GitHub 릴리스 `ios-latest`(prerelease)에 올린다. `Gildongmu-unsigned.ipa`(위젯 확장 포함) · `Gildongmu-noext.ipa`(확장 뺀 것 — 무료 Apple ID 로 확장 서명이 안 될 때). 윈도우에서 Sideloadly 로 내 Apple ID 서명 후 설치(7일마다 다시, USB 케이블, 개발자 모드 켜기). `gh release view` 는 GraphQL 이 막혀 `gh api repos/DullyYJ/subway-app-ios/releases/tags/ios-latest` 로 확인.
