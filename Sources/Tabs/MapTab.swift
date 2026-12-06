@@ -109,6 +109,54 @@ final class MapModel: ObservableObject {
     }
 
     private var busRes: [String: String] = [:]
+    // 역 검색 · 내 위치의 가장 가까운 역(엔진 info.find · info.near) — 노선도를 그 역으로 옮긴다(안드로이드 R_FIND · R_LOC · MetroMapView.centerOn)
+    var findName = "", nearName = ""
+    @Published var metroFocus: (name: String, n: Int)? = nil
+    private var focusN = 0
+    private func focusMetro(_ name: String) -> Bool {
+        guard view == "metro", let md = metro, md.findLabel(name) >= 0 else { return false }
+        focusN += 1; metroFocus = (name, focusN); return true
+    }
+    // 버스 정류장 · 도착정보(안드로이드 MapCore): 방향 이름 표 · 다시 받기 횟수 · 새로고침 표시
+    private var svFail = 0, retryN = 0, emptyN = 0, failShow = false, stopsFresh = false
+    private static var freshCell = "", freshAt = Date.distantPast
+    private var ordRaw: String { let s = ud.string(forKey: "map_busord") ?? "[]"; return s.hasPrefix("[") && s.count < 6000 ? s : "[]" }
+    /// TAGO 줄의 '→ ○○방향' 이름 표({"정류장id|노선id":"이름"}): 엔진이 info.nx 로 준 이름만 기기에 두고 다음 요청에 실어 보낸다(안드로이드 nxJson · nxTake, 최대 400).
+    private var nxKeys: [String] = [], nxVal: [String: String] = [:], nxLoaded = false
+    private func nxLoad() {
+        if nxLoaded { return }; nxLoaded = true
+        guard let raw = ud.string(forKey: "bnx"), raw.count < 60000, let m = Json.obj(Data(raw.utf8)) as? [String: Any] else { return }
+        for (k, v) in m { if let t = v as? String, nxKeys.count < 400 { nxKeys.append(k); nxVal[k] = t } }
+    }
+    private func nxJson() -> String { nxLoad(); return "{" + nxKeys.compactMap { k in nxVal[k].map { "\(Json.q(k)):\(Json.q($0))" } }.joined(separator: ",") + "}" }
+    private func nxTake(_ m: [String: Any]) {
+        nxLoad()
+        for (k, v) in m {
+            guard let t = v as? String, k.count <= 80, t.count <= 40 else { continue }
+            nxKeys.removeAll { $0 == k }; nxKeys.append(k); nxVal[k] = t
+        }
+        while nxKeys.count > 400 { nxVal[nxKeys.removeFirst()] = nil }
+        ud.set("{" + nxKeys.compactMap { k in nxVal[k].flatMap { $0.isEmpty ? nil : "\(Json.q(k)):\(Json.q($0))" } }.joined(separator: ",") + "}", forKey: "bnx")          // 빈 이름(이번엔 못 알아냄)은 이번 실행 동안만
+    }
+    /// 공공 API 가 '비어 있음'을 준 도착정보 칸 수(안드로이드 emptyArrCount · NetPost.busEmpty).
+    private var emptyArrCount: Int {
+        busRes.filter { e in e.key.range(of: "^[af][0-9]{1,3}$", options: .regularExpression) != nil && e.value.count <= 4000
+            && (e.value.contains("\"totalCount\":0") || e.value.contains("\"totalCount\": 0") || e.value.contains("\"items\":\"\"")) }.count
+    }
+    static let emptyWait: [Double] = [1.5, 3, 4.5, 8, 8, 12]
+    /// 받은 뒤: 서버가 몇 곳을 못 받았으면 1.5 · 3 · 4.5초 뒤 다시(세 번까지), 다 받았는데 '비어 있음'인 곳이 남았으면 보이는 동안 조용히 다시(여섯 번까지) — 안드로이드 s362 · s454.
+    private func afterBusLoad() {
+        guard mode == "bus" else { return }
+        if svFail > 0 && retryN < 3 {
+            retryN += 1; let w = 1.5 * Double(retryN), mine = seq
+            Task { try? await Task.sleep(nanoseconds: UInt64(w * 1e9)); if mine == seq, mode == "bus", !loading, UIApplication.shared.applicationState == .active { busRefresh() } }
+        } else if svFail == 0 {
+            retryN = 0
+            guard emptyArrCount > 0, emptyN < MapModel.emptyWait.count else { if emptyArrCount == 0 { emptyN = 0 }; return }
+            let w = MapModel.emptyWait[emptyN]; emptyN += 1; let mine = seq
+            Task { try? await Task.sleep(nanoseconds: UInt64(w * 1e9)); if mine == seq, mode == "bus", !loading, !busRefreshing, UIApplication.shared.applicationState == .active, emptyArrCount > 0 { busRefresh() } }
+        }
+    }
     /// s451: 지도를 2초 꾹 눌러 고른 곳(위도, 경도) — 있으면 엔진이 그 주변 100m 정류장을 찾는다. 앱을 끄면 사라지고, 내 위치(새로고침 · 📍)를 누르면 버린다.
     private var busPin: (Double, Double)? = nil
     private var busSel = -1
@@ -141,6 +189,20 @@ final class MapModel: ObservableObject {
 
     func readInfo(_ d: Data) {
         guard let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], let i = o["info"] as? [String: Any] else { return }
+        findName = ((i["find"] as? [String: Any])?["name"] as? String).map { String($0.prefix(40)) } ?? ""
+        nearName = ((i["near"] as? [String: Any])?["name"] as? String).map { String($0.prefix(40)) } ?? ""
+        if let nx = i["nx"] as? [String: Any] { nxTake(nx) }
+        for k in busRes.keys where k.range(of: "^r[0-9]{1,3}$", options: .regularExpression) != nil { busRes.removeValue(forKey: k) }          // 노선 경유 정류장 목록(큰 본문)은 엔진이 이름만 뽑은 뒤 버린다
+        svFail = 0
+        if let br = i["bres"] as? [String: Any] {          // 서버가 정류장 · 도착정보를 받아 줬다 — 본문을 모아 두고 다음 갱신 · 즐겨찾기에 쓴다(안드로이드 addBusRes)
+            for (k, v) in br {
+                guard let t = v as? String, k.count <= 4 else { continue }
+                if k.range(of: "^[tu][0-9]{1,3}$", options: .regularExpression) != nil, t.isEmpty { busRes.removeValue(forKey: k); continue }          // 못 받은 경유노선은 다음에 엔진이 다시 부탁한다
+                if ["tp", "gg", "tn", "d1"].contains(k), !t.isEmpty, t != busRes[k] { for x in busRes.keys where x.range(of: "^[tu][0-9]{1,3}$", options: .regularExpression) != nil { busRes.removeValue(forKey: x) } }
+                busRes[k] = t
+            }
+            svFail = (i["svf"] as? NSNumber)?.intValue ?? 0
+        }
         if let rs = i["rs"] as? [[Any]] { regionStns = rs.compactMap { $0.count == 2 ? (String(describing: $0[0]), String(describing: $0[1])) : nil } } else { regionStns = [] }
         stops = Array((i["stops"] as? [[String: Any]] ?? []).prefix(40))
         if let fp = i["favp"] as? [String: Any] {
@@ -179,17 +241,20 @@ final class MapModel: ObservableObject {
     var gps: (Double, Double)? { LocationStore.shared.last.map { ($0.coordinate.latitude, $0.coordinate.longitude) } }
 
     // MARK: 요청
-    private func facts(_ part: String) -> String {
+    private func facts(_ part: String, q: String = "") -> String {
         var f = "{\"part\":\(Json.q(part)),\"mode\":\(Json.q(mode)),\"reg\":\(Json.q(reg)),\"flt\":\(Json.q(flt)),\"th\":\"dark\""
+        if !q.isEmpty { f += ",\"q\":\(Json.q(String(q.prefix(20))))" }          // 역 검색어 → 엔진 info.find(노선도에서 찾아갈 역)
         if let g = gps { f += ",\"gps\":[\(g.0),\(g.1)]" }
         return f + "}"
     }
-    private func headBody() -> String { "{\"cap\":\(Servers.cap),\"f\":\(facts("h"))}" }
+    private func headBody(q: String = "") -> String { "{\"cap\":\(Servers.cap),\"f\":\(facts("h", q: q))}" }
     private func bodyBody() -> String {
         var f = facts("b")
         if mode == "bus" {
             f.removeLast()
-            f += ",\"bus\":{\"vw\":\(Json.q(busView)),\"sel\":\(busSel),\"sv\":1,\"svb\":300,\"fav\":\(favRaw),\"nx\":{},\"al\":\(alRaw),\"ord\":[]"
+            // svo: 쓸 만한 도착정보가 오면 서버가 일찍 돌려준다(s464) · nf: 새로고침 — 정류장 목록을 보관본 없이 · fl: 세 번 다시 받아도 빈 곳은 '다시 시도 ›' 로 · nx: 방향 이름 표(s468)
+            f += ",\"bus\":{\"vw\":\(Json.q(busView)),\"sel\":\(busSel),\"sv\":1,\"svb\":300,\"svo\":1" + (stopsFresh ? ",\"nf\":1" : "") + (failShow ? ",\"fl\":1" : "")
+                + ",\"fav\":\(favRaw),\"nx\":\(nxJson()),\"al\":\(alRaw),\"ord\":\(ordRaw)"
             if let g = gps { f += ",\"lat\":\(g.0),\"lng\":\(g.1)" }
             if let p = busPin { f += ",\"pin\":[\(p.0),\(p.1)]" }
             f += ",\"res\":{" + busRes.map { "\(Json.q($0.key)):\(Json.q($0.value))" }.joined(separator: ",") + "}}}"
@@ -201,6 +266,7 @@ final class MapModel: ObservableObject {
     func load(quiet: Bool = false) async {
         seq += 1; let my = seq
         loading = true; defer { if my == seq { loading = false } }
+        if mode == "bus" { failShow = retryN >= 3 }
         if quiet && mode == "bus" { stashArrivals() }          // 조용한 갱신: 보던 도착정보는 챙겨 두고 새로 받는다(못 받으면 되돌린다 — 비어 버린 채 "도착정보 없음"이 되지 않게)
         var hd: Data? = nil
         if !quiet { hd = try? await Net.request("POST", Servers.base + "/screen/map", body: headBody(), timeout: 8) }          // 조용한 갱신은 본문(도착정보)만 — 머리줄은 그대로
@@ -233,6 +299,7 @@ final class MapModel: ObservableObject {
         if mode == "bus" { BusCd.shared.setSourceAge(0); busAt = Date(); busFailAt = nil; busLL = gps; arrStash = [:] }
         body = s; error = nil
         readInfo(d)
+        afterBusLoad()
         view = ((((try? JSONSerialization.jsonObject(with: d)) as? [String: Any])?["info"] as? [String: Any])?["view"] as? String) ?? ""
         if busSel < 0, busPin == nil, readNeed(d).isEmpty, let k = bKey() { ScreenCache.shared.put(k, s) }          // 정류장을 골라 펼친 화면 · 아직 덜 받은 화면은 담지 않는다
     }
@@ -320,10 +387,25 @@ final class MapModel: ObservableObject {
     func call(_ v: String, host: Host) {
         if v == "mp.vw.near" || v == "mp.vw.fav" {
             let nv = String(v.dropFirst(6)); if nv == busView { return }
-            ud.set(nv, forKey: "map_busvw"); busSel = -1; useCache(); Task { await load() }
-        } else if v == "mp.rf" || v == "mp.loc" || v == "mp.rt" {
-            busPin = nil
-            LocationStore.shared.start(); busRes = [:]; busSel = -1; Task { await load() }
+            ud.set(nv, forKey: "map_busvw"); busSel = -1; retryN = 0; emptyN = 0; useCache(); Task { await load() }
+        } else if v == "mp.find" {
+            let q = (ud.string(forKey: "field.mq") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard q.filter({ !$0.isWhitespace }).count >= 2 else { return }
+            Task { await findStation(q, host: host) }
+        } else if v == "mp.loc" && mode != "bus" {
+            Task { await nearestStation(host: host) }
+        } else if v == "mp.rt" {          // 카드의 '다시 시도 ›': 도착정보 · 경유노선만 비우고(정류장 목록은 둔다) 다시 받는다
+            failShow = false; retryN = 0; emptyN = 0
+            for k in busRes.keys where MapModel.isArrKey(k) || k.range(of: "^[tu][0-9]{1,3}$", options: .regularExpression) != nil { busRes.removeValue(forKey: k) }
+            Task { await load() }
+        } else if v == "mp.rf" || v == "mp.loc" {
+            busPin = nil; busSel = -1; retryN = 0; emptyN = 0
+            LocationStore.shared.start()
+            if busView == "fav" && v == "mp.rf" { busRes = [:]; Task { await load() }; return }          // 즐겨찾기 새로고침: 도착정보를 다시 받는다
+            // 새로고침 · 📍: 정류장 목록도 보관본 없이 다시 조회 — 같은 칸(약 110m)을 1분 안에 또 누르면 방금 받은 것을 쓴다(공공 API 보호, 안드로이드 setBusLocFresh)
+            let cell = gps.map { "\(Int(($0.0 * 1000).rounded()))_\(Int(($0.1 * 1000).rounded()))" } ?? ""
+            if cell != MapModel.freshCell || Date().timeIntervalSince(MapModel.freshAt) >= 60 { MapModel.freshCell = cell; MapModel.freshAt = Date(); stopsFresh = true }
+            busRes = [:]; Task { await load() }
         } else if v.hasPrefix("mp.lp.") {          // 지도 2초 꾹 → 그 주변 100m 정류장(좌표는 앱이 붙이고 무엇을 할지는 엔진이 정한다)
             guard mode == "bus", busView == "near", let u = v.dropFirst(6).firstIndex(of: "_"),
                   let la = Double(v.dropFirst(6)[..<u]), let lo = Double(v.dropFirst(6)[v.dropFirst(6).index(after: u)...]),
@@ -342,6 +424,31 @@ final class MapModel: ObservableObject {
         } else if v == "mp.close" || v == "mp.start" || v == "mp.dest" || v == "mp.tt" || v.hasPrefix("mt.") {
             sheetAct(v, host: host)
         } else { host.say("이 기능은 다음 단계에서 연결돼요") }
+    }
+
+    /// 역 검색(머리줄 입력칸 mq · 엔터 = mp.find): 엔진에 검색어를 실어 머리줄을 다시 받고, 엔진이 고른 역(info.find)으로 노선도를 옮겨 그 역 팝업을 연다.
+    private func findStation(_ q: String, host: Host) async {
+        guard let d = try? await Net.request("POST", Servers.base + "/screen/map", body: headBody(q: q), timeout: 8) else { host.say("'\(q)' 역을 찾지 못했어요"); return }
+        if let s = try? Screen.parse(d) { head = s }
+        readInfo(d)
+        if findName.isEmpty || !focusMetro(findName) { host.say("'\(q)' 역을 찾지 못했어요") }
+    }
+    /// 지하철 노선도의 '📍 내 위치': 지금 위치를 확인해 엔진이 고른 가장 가까운 역(info.near)으로 옮긴다.
+    private func nearestStation(host: Host) async {
+        host.say("내 위치 확인 중...")
+        let st = LocationStore.shared
+        st.start()
+        var fix = st.last.flatMap { abs($0.timestamp.timeIntervalSinceNow) < 60 ? $0 : nil }
+        for _ in 0..<12 where fix == nil {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            if let l = st.last, abs(l.timestamp.timeIntervalSinceNow) < 60 { fix = l }
+        }
+        if fix == nil {
+            host.say(st.status == .denied || st.status == .restricted ? "위치 권한이 필요해요" : "현재 위치를 찾지 못했어요"); return
+        }
+        guard let d = try? await Net.request("POST", Servers.base + "/screen/map", body: headBody(), timeout: 8) else { host.say("현재 위치를 찾지 못했어요"); return }
+        readInfo(d)
+        if !nearName.isEmpty && focusMetro(nearName) { host.say(nearName + " (가장 가까운 역)") } else { host.say("가까운 역을 지도에서 찾지 못했어요") }
     }
 }
 
@@ -400,7 +507,7 @@ struct MapTab: View {
                 if let s = m.body { ScreenBody(screen: s, pal: pal, swipe: SwipeCfg(tab: "map", host: host), onPull: m.mode == "bus" ? { host.reloadTick += 1 } : nil).transition(.arrival) }
                 else { SkelScreen(kind: "map", pal: pal).transition(.identity) }
                 if m.view == "metro", let md = m.metro {
-                    MetroMapView(data: md, filter: md.filterIndex(m.flt)) { m.tapStation($0) }
+                    MetroMapView(data: md, filter: md.filterIndex(m.flt), focus: m.metroFocus) { m.tapStation($0) }
                 }
                 if m.showStn {
                     ZStack(alignment: .bottom) {

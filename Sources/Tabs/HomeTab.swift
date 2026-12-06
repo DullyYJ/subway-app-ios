@@ -46,6 +46,15 @@ final class HomeModel: ObservableObject {
     @Published var showTimePick = false
     @Published var pickDate = Date()
     private var hasRoute: Bool { routeRaw.count > 2 }
+    // 결과 카드의 보조 사실(안드로이드 HomeCore.lastQs · ld2Raw · offRaw · alRaw): 지난 탐색 질의(장거리 다른 편 고르기) · 다시 받은 장거리 응답 · 공지/제보 원자료(서버가 준 글 그대로)
+    private var lastQs = "", ld2Raw = "", offRaw = "", alRaw = "", noteKey = ""
+    private var noteAt: Int64 = 0, notesBusy = false
+    private var ldM: [String] = [], ldG: [String] = []                 // 엔진이 만든 '다시 물을 질의'(결과 info.ld)
+    private var ldCache: [String: String] = [:]                       // "탐색번호|질의" → 그 편으로 다시 받은 응답
+    /// 같은 출발 · 도착을 다시 찾으면 지난 결과를 먼저(안드로이드 routeSwr — 8초 안이면 그대로, 10분 안이면 먼저 보이고 뒤에서 새로).
+    private var routeSwr: [String: (rb: Int64, raw: String, at: Date)] = [:]
+    /// 받은 경로 응답에 장거리(열차 · 고속 · 시외버스) 경로가 있나 — 있으면 처음 찾은 결과로 고정한다(안드로이드 hasLdRoute).
+    private var hasLdRoute: Bool { hasRoute && routeRaw.range(of: "\"longDist\"\\s*:\\s*true", options: .regularExpression) != nil }
     private var seq = 0, seqRoute = 0
     // 탑승 안내(경로 확정): 어느 경로로 확정했는지 기억하고, 탑승 사실(ride · lv)은 RideLoop 가 엔진 답에서 옮겨 둔 것을 쓴다
     private var rideSeq = -1, confirming = false
@@ -157,6 +166,9 @@ final class HomeModel: ObservableObject {
         guard hasRoute else { return nil }
         let e = env()
         var f = "{\"data\":\(routeRaw),\"tab\":\(Json.q(resTab)),\"a\":\(Json.q(resA)),\"b\":\(Json.q(resB)),\"bt\":\(resBt >= 0 ? String(resBt) : "null"),\"rb\":\(resRb)"
+        if ld2Raw.count > 2 { f += ",\"ld2\":\(ld2Raw)" }
+        if offRaw.count > 2 { f += ",\"off\":\(offRaw)" }
+        if alRaw.count > 2 { f += ",\"al\":\(alRaw)" }
         if let d = loc[1], d.ok { f += ",\"dl\":{\"la\":\(d.lat),\"lo\":\(d.lng),\"n\":\(Json.q(d.name))}" }
         if let s = loc[0], s.ok { f += ",\"me\":[\(s.lat),\(s.lng)]" }
         f += ",\"now\":\(e.ms),\"tz\":\(-e.tzo),\"th\":\"dark\",\"fav\":1"
@@ -197,6 +209,7 @@ final class HomeModel: ObservableObject {
     private func detailAct(_ v: String, host: Host) {
         if v == "rd.close" { closeDetail() }
         else if v == "rd.confirm" { confirm(host: host) }
+        else if v == "rd.stop" { if riding { stopRide(host: host); closeDetail() } }
         else if v == "rd.kakao" { openNav(navKakao, host: host) }
         else if v == "rd.naver" { openNav(navNaver, host: host) }
         else if v.hasPrefix("rd.tg."), let i = Int(v.dropFirst(6)), i >= 0, i < 40 {
@@ -234,6 +247,10 @@ final class HomeModel: ObservableObject {
         var sec: [String] = []
         if let r = r, let ro = Json.obj(r) as? [String: Any], let l = (ro["info"] as? [String: Any])?["sec"] as? [Any] { sec = l.compactMap { $0 as? String } }
         if sec != routeSec { routeSec = sec }
+        if let r = r, let ld = ((Json.obj(r) as? [String: Any])?["info"] as? [String: Any])?["ld"] as? [String: Any] {
+            ldM = (ld["m"] as? [Any] ?? []).map { $0 as? String ?? "" }; ldG = (ld["g"] as? [Any] ?? []).map { $0 as? String ?? "" }
+        } else if r != nil { ldM = []; ldG = [] }
+        if hasRoute { maybeFetchNotes() }
         if let s = merged(h, [r, hcData]) { screen = s; error = nil; readInfo(h); if idle { ScreenCache.shared.put("home|idle", s) } }
         else { error = "홈 화면을 읽지 못했어요" }
     }
@@ -359,7 +376,7 @@ final class HomeModel: ObservableObject {
         let l0 = loc[0], l1 = loc[1]
         return (a, b, l0 != nil && l0!.type == "subway" && l0!.name == a ? l0!.line : "", l1 != nil && l1!.type == "subway" && l1!.name == b ? l1!.line : "")
     }
-    func clearRoute() { routeRaw = ""; reloadSoon() }
+    func clearRoute() { routeRaw = ""; ld2Raw = ""; lastQs = ""; reloadSoon() }
     private var snap: (loc: [HLoc?], text: [String])? = nil
     func pickSnap() { snap = (loc, text) }
     func pickRestore(_ startName: String) {
@@ -439,18 +456,125 @@ final class HomeModel: ObservableObject {
         let base = picked ? baseMs : nowMs()
         let qs = "SX=\(num(s.lng))&SY=\(num(s.lat))&EX=\(num(d.lng))&EY=\(num(d.lat))&baseMs=\(base)" + (picked ? "&bf=1" : "")
             + "&SN=\(enc(String((s.qname.isEmpty ? s.name : s.qname).prefix(60))))&EN=\(enc(String((d.qname.isEmpty ? d.name : d.qname).prefix(60))))"
+        let url = Servers.base + "/route-v2-app?" + qs
+        let a = s.qname.isEmpty ? text[0] : s.qname, b = text[1]
+        let bt: Int64 = picked ? base : -1, rb = nowMs()
+        let sk = qs.replacingOccurrences(of: "&baseMs=\\d+", with: "", options: .regularExpression) + (picked ? "&pb=\(base)" : "")
         seqRoute += 1; let my = seqRoute
-        routing = true; rloadShow(); await load()
-        let data = try? await Net.request("GET", Servers.base + "/route-v2-app?" + qs, timeout: 30)
-        guard my == seqRoute else { return }
-        routing = false
-        guard let data = data, let raw = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              raw.count > 2, raw.hasPrefix("{"), raw.hasSuffix("}") else {
-            rload = nil; host.say("경로를 찾지 못했어요. 잠시 뒤에 다시 해 주세요"); await load(); return
+        // SWR(안드로이드 routeSwr): 같은 출발 · 도착이면 지난 결과를 0초에 먼저 — 8초 안이면 그대로 쓰고, 10분 안이면 뒤에서 새로 받아 조용히 바꾼다
+        var shown = false
+        if let h = routeSwr[sk] {
+            let age = Date().timeIntervalSince(h.at)
+            if age < 600 { setRoute(h.raw, a: a, b: b, bt: bt, rb: h.rb); shown = true; await load(); if age < 8 { lastQs = qs; return } }
+            else { routeSwr[sk] = nil }
         }
-        routeRaw = raw; resTab = "fast"; resA = s.qname.isEmpty ? text[0] : s.qname; resB = text[1]; resRb = base; resBt = picked ? baseMs : -1
+        lastQs = qs
+        if !shown { routing = true; rloadShow(); await load() }
+        // ① 빠른 응답(&live=0 — 실시간 조회 없음)을 먼저 그리고, 엔진이 '전체를 받아라'(follow.next = full)고 하면 한 번 더(안드로이드 RouteFetchCore · goRoute)
+        let d1 = try? await Net.request("GET", url + "&live=0", timeout: 15)
+        guard my == seqRoute else { return }
+        var fo = Self.follow(d1)
+        let draw = (d1?.count ?? 0) > 2 && (fo?["draw"] as? Bool) != false
+        let full1 = draw && (fo?["next"] as? String) != "full"
+        var on = shown                                             // 이 찾기의 결과가 이미 떠 있나 — 떠 있으면 새 응답은 바꿔 끼우기(보던 탭 그대로)
+        if draw, let d1 = d1, full1 || !shown { if await postRoute(d1, my: my, a: a, b: b, bt: bt, rb: rb, sk: full1 ? sk : nil, replace: on, host: host) { on = true } }
+        if !draw || (fo?["next"] as? String) == "full" {
+            let d2 = try? await Net.request("GET", url, timeout: 30)
+            guard my == seqRoute else { return }
+            if let d2 = d2, d2.count > 2 { _ = await postRoute(d2, my: my, a: a, b: b, bt: bt, rb: rb, sk: sk, replace: on, host: host); fo = Self.follow(d2) }
+            else if !draw {
+                routing = false; rload = nil; await load()
+                if !shown { host.say("경로를 찾지 못했어요. 잠시 뒤에 다시 해 주세요") }
+                return
+            }
+        }
+        if bt < 0 { await retryEstimated(my: my, url: url, fo: fo) }          // 기준시각을 직접 고르지 않았을 때만(고르면 실시간 도착을 못 쓴다)
+    }
+    /// 응답 맨 앞의 follow 지시(엔진 route-follow.js — 그릴지 · 전체를 더 받을지 · 언제 다시 물을지). 없으면 nil(옛 엔진).
+    private static func follow(_ d: Data?) -> [String: Any]? {
+        guard let d = d, let o = Json.obj(d) as? [String: Any] else { return nil }
+        return o["follow"] as? [String: Any]
+    }
+    private func setRoute(_ raw: String, a: String, b: String, bt: Int64, rb: Int64) {
+        routeRaw = raw; resTab = "fast"; resA = a; resB = b; resBt = bt; resRb = rb; ld2Raw = ""
+    }
+    /// 받은 경로 응답을 결과로 둔다(안드로이드 postRoute). replace = 같은 찾기의 새 응답 — 보던 탭은 그대로 두고 응답만 바꾼다.
+    private func postRoute(_ d: Data, my: Int, a: String, b: String, bt: Int64, rb: Int64, sk: String?, replace: Bool, host: Host) async -> Bool {
+        guard my == seqRoute else { return false }
+        if my == rideSeq && riding { return false }                // 이 찾기의 결과로 이미 확정했다 — 뒤늦게 온 응답이 확정을 풀지 않게
+        guard let raw = String(data: d, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), raw.count > 2, raw.hasPrefix("{"), raw.hasSuffix("}") else {
+            host.say("경로 응답을 읽지 못했어요"); return false
+        }
+        if replace && hasRoute { routeRaw = raw; ld2Raw = ""; resRb = rb } else { setRoute(raw, a: a, b: b, bt: bt, rb: rb) }
+        if let sk = sk {
+            routeSwr[sk] = (rb, raw, Date())
+            if routeSwr.count > 12, let old = routeSwr.min(by: { $0.value.at < $1.value.at })?.key { routeSwr[old] = nil }
+        }
+        routing = false
         await load()
         rload = nil                                                // 결과가 그려진 뒤에 로딩 카드를 닫는다(안드로이드 rloadHideSoon)
+        return true
+    }
+    /// '예상'으로 남은 버스 구간이 있으면 엔진이 준 간격(follow.retry)마다 다시 받아, 엔진이 '나아졌다(follow.better)'고 할 때만 결과를 바꾼다(안드로이드 retryEstimated).
+    private func retryEstimated(my: Int, url: String, fo: [String: Any]?) async {
+        guard let fo = fo, let delays = fo["retry"] as? [Any], !hasLdRoute else { return }          // 장거리 편이 든 결과는 처음 찾은 것으로 고정
+        var miss = (fo["miss"] as? NSNumber)?.intValue ?? 0, applied = (fo["applied"] as? NSNumber)?.intValue ?? 0
+        for dv in delays {
+            guard miss > 0, let n = dv as? NSNumber else { return }
+            try? await Task.sleep(nanoseconds: UInt64(max(1000, min(60000, n.int64Value))) * 1_000_000)
+            guard my == seqRoute, hasRoute, !hasLdRoute else { return }
+            let u = url.replacingOccurrences(of: "baseMs=\\d+", with: "baseMs=\(nowMs())", options: .regularExpression) + "&pm=\(miss)&pa=\(applied)"
+            guard let b = try? await Net.request("GET", u, timeout: 30), my == seqRoute, let f2 = Self.follow(b) else { continue }
+            if (f2["better"] as? Bool) == true, let raw = String(data: b, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), raw.hasPrefix("{"), raw.hasSuffix("}") {
+                miss = (f2["miss"] as? NSNumber)?.intValue ?? 0; applied = (f2["applied"] as? NSNumber)?.intValue ?? 0
+                routeRaw = raw; ld2Raw = ""
+                await load()
+            }
+        }
+    }
+    /// 결과 카드의 공지 · 지연 제보 줄: 엔진이 알려 준 내 지하철 노선(info.sec)에 대해 서버 원자료를 받아 엔진에 다시 묻는다 — 60초 안에는 다시 받지 않는다(안드로이드 maybeFetchNotes).
+    private func maybeFetchNotes() {
+        let key = routeSec.joined(separator: ",") + ","
+        let now = nowMs()
+        guard !notesBusy, hasRoute, !routeSec.isEmpty, key != noteKey || now - noteAt > 60000 else { return }
+        notesBusy = true
+        let my = seqRoute, alUrl = Servers.board + "/lalerts?lines=" + enc(routeSec.joined(separator: ","))
+        Task {
+            async let o = try? Net.request("GET", Servers.base + "/line-notices", timeout: 6)
+            async let a = try? Net.request("GET", alUrl, timeout: 6)
+            let (od, ad) = await (o, a)
+            notesBusy = false
+            guard my == seqRoute, hasRoute else { return }
+            func ok(_ d: Data?) -> String { guard let d = d, d.count < 200000, let t = String(data: d, encoding: .utf8), t.hasPrefix("{") else { return "" }; return t }
+            offRaw = ok(od); alRaw = ok(ad); noteKey = key; noteAt = nowMs()
+            if !offRaw.isEmpty || !alRaw.isEmpty { reloadSoon() }
+        }
+    }
+    /// 장거리 다른 편(rh.ld.m.<번호> 수단 · rh.ld.g.<번호> 등급): 엔진이 만든 질의를 지난 탐색에 붙여 다시 받아 ld2 로 싣는다(안드로이드 ldReselect).
+    private func ldReselect(_ v: String, host: Host) {
+        let m = v.hasPrefix("rh.ld.m.")
+        guard v.hasPrefix("rh.ld.m.") || v.hasPrefix("rh.ld.g."), let i = Int(v.dropFirst(8)), !lastQs.isEmpty else { return }
+        let l = m ? ldM : ldG
+        guard i >= 0, i < l.count, l[i].range(of: "^(&ld(Mode|Grade|DepTs)=[A-Za-z0-9%._~-]*){1,3}$", options: .regularExpression) != nil else { return }
+        let key = "\(seqRoute)|" + l[i]
+        if let c = ldCache[key] { ld2Raw = c; reloadSoon(); return }
+        let my = seqRoute, url = Servers.base + "/route-v2-app?" + lastQs + l[i]
+        host.say("다른 편을 찾는 중이에요")
+        Task {
+            let d = try? await Net.request("GET", url, timeout: 30)
+            guard my == seqRoute else { return }
+            if let d = d, let b = String(data: d, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), b.count > 2, b.hasPrefix("{"), b.hasSuffix("}") {
+                ldCache[key] = b; if ldCache.count > 16 { ldCache.removeAll() }
+                ld2Raw = b; await load()
+            } else { host.say("다른 편을 받지 못했어요") }
+        }
+    }
+    /// 노선 방 보기: 커뮤니티의 실시간소통에서 그 노선 방을 연다(안드로이드 goRoom).
+    private func goRoom(_ line: String, host: Host) {
+        let ud = UserDefaults.standard
+        ud.set(line.isEmpty || line.count > 29 ? "all" : line, forKey: "chat_sel")
+        ud.set("chat", forKey: "cc_mode")
+        host.tab = "community"
     }
 
     // MARK: 경로 탐색 로딩 카드(안드로이드 rloadShow — 카드 모양 · 글 · 뛰어가는 캐릭터는 엔진 /screen/dlg kind:rload 가 정한다. 앱은 보이고 숨기기만 한다)
@@ -471,7 +595,9 @@ final class HomeModel: ObservableObject {
     /// 결과 화면의 눌림(rh.*): 탭 바꾸기 · 닫기만 이번 단계. 확정 · 세부경로 · 즐겨찾기 · 안내 종료는 다음 단계.
     private func result(_ v: String, host: Host) {
         if v.hasPrefix("rh.tab.") { resTab = String(v.dropFirst(7)); reloadSoon() }
-        else if v == "rh.close" { routeRaw = ""; reloadSoon() }
+        else if v == "rh.close" { if riding { host.say("경로를 확정해 안내 중이에요. 안내를 끝낸 뒤에 새로 찾을 수 있어요"); return }; clearRoute() }       // 확정한 경로는 닫아서 풀 수 없다 — [안내 종료]나 도착으로만
+        else if v.hasPrefix("rh.ld.") { ldReselect(v, host: host) }
+        else if v.hasPrefix("rh.room."), let i = Int(v.dropFirst(8)), i >= 0, i < routeSec.count { goRoom(routeSec[i], host: host) }
         else if v == "rh.detail" { openDetail() }
         else if v == "rh.confirm" { confirm(host: host) }
         else if v == "rh.fav" { fav.hostRef = host; fav.show(cur: favCur()) }
@@ -588,7 +714,7 @@ final class HomeModel: ObservableObject {
             }
             guard let l = fix, riding else { host.say("현재 위치를 찾지 못해 지금 안내를 그대로 이어가요"); return }
             RideLoop.shared.stop(); rideSeq = -1                                   // 지난 안내를 조용히 끝낸다
-            routeRaw = ""; baseMs = -1
+            routeRaw = ""; ld2Raw = ""; lastQs = ""; baseMs = -1
             var p = HLoc(type: "gps", name: "내 위치", line: "", qname: "내 위치", lat: l.coordinate.latitude, lng: l.coordinate.longitude)
             p.qname = "내 위치"
             loc[0] = p; text[0] = "내 위치"; candQ[0] = "내 위치"; fetchedQ[0] = "내 위치"; pkU = []; active = -1
@@ -671,7 +797,7 @@ final class HomeModel: ObservableObject {
     /// 안내 종료 = 여정 종료 — 도착지를 넣기 전 첫 홈 화면으로(안드로이드 stopRide / endJourney).
     private func stopRide(host: Host) {
         RideLoop.shared.stop(); UserDefaults.standard.removeObject(forKey: Self.snapKey)
-        rideSeq = -1; routeRaw = ""; text = ["", ""]; loc = [nil, nil]; active = -1
+        rideSeq = -1; routeRaw = ""; ld2Raw = ""; lastQs = ""; text = ["", ""]; loc = [nil, nil]; active = -1
         busRaw = [[], []]; placeRaw = [[], []]; candQ = ["", ""]; fetchedQ = ["", ""]; pkU = []
         reloadSoon()
         host.say("여정을 끝냈어요. 새 도착지를 넣어 주세요")

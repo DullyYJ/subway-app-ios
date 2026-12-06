@@ -135,6 +135,14 @@ final class MetroData {
         return best
     }
     func labelName(_ op: Int) -> String { strings[lbName[op]] }
+    /// 역 이름으로 라벨 찾기(띄어쓰기 무시): 똑같은 이름 먼저, 없으면 이름이 들어 있는 것(안드로이드 MetroMapData.findLabel). 없으면 -1.
+    func findLabel(_ name: String) -> Int {
+        let q = String(name.filter { !$0.isWhitespace })
+        if q.isEmpty { return -1 }
+        if let i = labelKey.firstIndex(of: q) { return labelOps[i] }
+        if let i = labelKey.firstIndex(where: { $0.contains(q) }) { return labelOps[i] }
+        return -1
+    }
 
     private struct Reader {
         let d: Data; var p = 0
@@ -236,6 +244,8 @@ final class MetroScroll: UIScrollView {
 struct MetroMapView: UIViewRepresentable {
     let data: MetroData
     let filter: Int
+    /// 역 검색 · 가장 가까운 역: 이 이름으로 옮겨 가 그 역 팝업을 연다(n 이 바뀔 때마다 한 번 — 안드로이드 centerOn(이름, 1.6, 깜박임)).
+    var focus: (name: String, n: Int)? = nil
     let onStation: (String) -> Void
 
     func makeUIView(context: Context) -> MetroScroll {
@@ -265,6 +275,10 @@ struct MetroMapView: UIViewRepresentable {
     func updateUIView(_ sv: MetroScroll, context: Context) {
         context.coordinator.parent = self
         if let v = context.coordinator.content, v.filter != filter { v.filter = filter }
+        if let f = focus, f.n != context.coordinator.focusN {
+            context.coordinator.focusN = f.n
+            DispatchQueue.main.async { context.coordinator.center(f.name) }
+        }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -273,7 +287,22 @@ struct MetroMapView: UIViewRepresentable {
         var parent: MetroMapView
         weak var content: MetroTiledView?
         weak var scroll: UIScrollView?
+        var focusN = 0
         init(_ p: MetroMapView) { parent = p }
+        /// 역을 팝업 위 보이는 영역 가운데로 옮기고(배율은 지금과 css 1.6 배 중 큰 쪽) 0.38초 뒤 그 역 팝업을 연다.
+        func center(_ name: String) {
+            guard let v = content, let sv = scroll, v.scaleBase > 0 else { return }
+            let d = parent.data, op = d.findLabel(name)
+            guard op >= 0 else { return }
+            let z = min(sv.maximumZoomScale, max(sv.zoomScale, 1.6 / v.scaleBase)), cover: CGFloat = 276
+            let lx = CGFloat(d.lbTb[4 * op]) + CGFloat(d.lbTb[4 * op + 2]) / 2, ly = CGFloat(d.lbTb[4 * op + 1]) + CGFloat(d.lbTb[4 * op + 3]) / 2
+            let px = lx * v.scaleBase * z, py = ly * v.scaleBase * z
+            let cw = v.bounds.width * z, ch = v.bounds.height * z
+            let to = CGPoint(x: min(max(0, cw - sv.bounds.width), max(0, px - sv.bounds.width / 2)), y: min(max(0, ch - sv.bounds.height), max(0, py - (sv.bounds.height - cover) / 2)))
+            UIView.animate(withDuration: 0.38, delay: 0, options: [.curveEaseOut]) {
+                sv.zoomScale = z; sv.contentOffset = to
+            } completion: { _ in self.parent.onStation(d.labelName(op)) }
+        }
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { content }
         @objc func tapped(_ g: UITapGestureRecognizer) {
             guard let v = content, let sv = scroll else { return }
