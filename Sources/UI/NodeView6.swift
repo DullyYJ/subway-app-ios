@@ -124,9 +124,64 @@ final class BusCd: @unchecked Sendable {
 }
 
 // MARK: 버스 정류장 카드(bcard) — 안드로이드 bcardLayout / drawBcard 치수(머리 위 16 · 아래 12 · 노선 줄 위아래 11 · 모서리 18)
+/// 주변 정류장 카드 끌어서 순서 바꾸기(안드로이드 ScreenView ReorderHost · 웹 _busReorderEnter/_bdBeginDrag/_bdEnd).
+/// 꾹(0.42초) 누르면 편집 모드: 카드가 흔들리고 첫 카드 위에 '끌어서 순서 변경 [완료]' 줄(글은 엔진이 첫 카드에 준 rol · rod). 카드를 끌면 손가락을 따라오고(1.03배 + 그림자)
+/// 다른 카드는 한 칸씩 비킨다. 놓으면 새 순서(정류장 열쇠 목록)를 노선도(MapModel.reorder)에 알린다 — 저장하고 다시 그리는 것은 앱 · 엔진.
+@MainActor
+final class BusReorder: ObservableObject {
+    static let shared = BusReorder()
+    @Published var on = false
+    @Published var dragKey = ""
+    @Published var dy: CGFloat = 0
+    @Published var shift: [String: CGFloat] = [:]
+    var frames: [String: CGRect] = [:]                  // 카드마다 화면 자리(전역 좌표)
+    private var order: [String] = [], to = -1, from = -1
+    var commit: (([String], [Int]) -> Void)? = nil
+    func begin(_ k: String) {
+        order = frames.filter { $0.value.height > 0 }.sorted { $0.value.minY < $1.value.minY }.map { $0.key }
+        guard order.count >= 2, let i = order.firstIndex(of: k) else { return }
+        from = i; to = i; dragKey = k; dy = 0; shift = [:]
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+    func move(_ t: CGFloat) {
+        guard !dragKey.isEmpty, from >= 0, let d = frames[dragKey] else { return }
+        dy = t
+        let c = d.midY + t
+        to = order.enumerated().filter { $0.offset != from && (frames[$0.element]?.midY ?? 0) < c }.count
+        // 끌린 카드를 to 칸에 끼운 새 순서로 위에서부터 쌓았을 때 카드마다 있어야 할 자리(높이가 달라도 맞다)
+        guard let f0 = frames[order[0]], let f1 = frames[order[1]] else { return }
+        let gap = max(0, f1.minY - f0.maxY)
+        var y = f0.minY, k = 0, sh: [String: CGFloat] = [:]
+        for slot in 0..<order.count {
+            var who: Int
+            if slot == to { who = from } else { if k == from { k += 1 }; who = k; k += 1 }
+            let key = order[who]
+            if who != from { sh[key] = y - (frames[key]?.minY ?? y) }
+            y += (frames[key]?.height ?? 0) + gap
+        }
+        withAnimation(.easeOut(duration: 0.18)) { shift = sh }
+    }
+    func end() {
+        guard !dragKey.isEmpty else { return }
+        if to >= 0, to != from, from >= 0 {
+            var perm: [Int] = [], k = 0
+            for slot in 0..<order.count {
+                if slot == to { perm.append(from) } else { if k == from { k += 1 }; perm.append(k); k += 1 }
+            }
+            UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+            commit?(perm.map { order[$0] }, perm)
+        }
+        withAnimation(.easeOut(duration: 0.18)) { dragKey = ""; dy = 0; shift = [:] }
+        from = -1; to = -1
+    }
+    func stop() { on = false; dragKey = ""; dy = 0; shift = [:] }
+}
+
 struct BcardNode: View {
     let node: Node; let pal: Palette
     @EnvironmentObject var host: Host
+    @ObservedObject private var ro = BusReorder.shared
+    @State private var wig = false
 
     private func act(_ k: String) -> Action? { Action(node.d[k] as? [String: Any]) }
     private let bell = "M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
@@ -142,6 +197,44 @@ struct BcardNode: View {
 
     var body: some View {
         let near = (node.str("mode") ?? "near") == "near"
+        let k = node.str("k") ?? ""
+        let canRo = near && !k.isEmpty
+        let dragging = canRo && ro.dragKey == k
+        return VStack(spacing: 8) {
+            if ro.on, canRo, let rol = node.str("rol"), !rol.isEmpty {          // 편집 모드 줄(첫 카드에만 — 엔진이 준 글)
+                HStack {
+                    Text(rol).font(Typo.font(13, bold: true)).foregroundColor(c6(pal, "sub", "sub"))
+                    Spacer()
+                    Text(node.str("rod") ?? "완료").font(Typo.font(13, bold: true)).foregroundColor(c6(pal, "gold", "gold"))
+                        .padding(.horizontal, 12).frame(height: 30).contentShape(Rectangle())
+                        .onTapGesture { ro.stop() }
+                }
+                .padding(.leading, 4)
+            }
+            card(near: near)
+                .background(GeometryReader { g in Color.clear.onAppear { if canRo { ro.frames[k] = g.frame(in: .global) } }
+                    .onChange(of: g.frame(in: .global)) { f in if canRo && ro.dragKey.isEmpty { ro.frames[k] = f } } })
+                .onDisappear { if canRo { ro.frames[k] = nil } }
+                .scaleEffect(dragging ? 1.03 : 1)
+                .shadow(color: .black.opacity(dragging ? 0.28 : 0), radius: dragging ? 10 : 0, y: dragging ? 4 : 0)
+                .rotationEffect(.degrees(ro.on && canRo && !dragging ? (wig ? 0.8 : -0.8) : 0))
+                .offset(y: dragging ? ro.dy : (canRo ? ro.shift[k] ?? 0 : 0))
+                .zIndex(dragging ? 10 : 0)
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.42).onEnded { _ in
+                    guard canRo, !ro.on else { return }
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    ro.on = true
+                })
+                .highPriorityGesture(ro.on && canRo ? DragGesture(minimumDistance: 6, coordinateSpace: .global)
+                    .onChanged { g in if ro.dragKey.isEmpty { ro.begin(k) }; ro.move(g.translation.height) }
+                    .onEnded { _ in ro.end() } : nil)
+                .onAppear { if ro.on { startWig() } }
+                .onChange(of: ro.on) { v in if v { startWig() } else { wig = false } }
+        }
+    }
+    private func startWig() { withAnimation(.easeInOut(duration: 0.12).repeatForever(autoreverses: true)) { wig = true } }
+
+    private func card(near: Bool) -> some View {
         let on = node.bool("on")
         let name = node.str("nm") ?? "", alias = node.str("al") ?? ""
         let main = alias.isEmpty ? name : alias
