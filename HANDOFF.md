@@ -1,12 +1,25 @@
 # 길동무 iOS — HANDOFF
 
-최종 갱신: 2026-12-06 (안드로이드 s485~s499 따라잡기 — 아래 '2026-12-06' 절)
+최종 갱신: 2026-12-07 (기능 대조 2차 — 아래 '2026-12-07' 절)
 
 ## 한눈에
 - 부모 앱: 이 저장소(DullyYJ/subway-app-ios), SwiftUI. 안드로이드 원본은 DullyYJ/subway-app (branch native-shell).
 - 키즈 앱: DullyYJ/gildongmu-kids-ios (SwiftUI 1차 완성, 시뮬레이터 실행 확인: 가족대화·퀘스트·홈 장면·설정). CI가 이 저장소를 `parent/`로 받아 tools/vendor.sh로 Core·UI·Scene·chars3d를 복사해 쓴다.
 - 원칙: 앱은 그리기만, 계산은 엔진(서버). 화면 JSON은 Cloudflare Worker가 내려준다. 메인 스레드 부하 0.
 - 맥이 없으므로 모든 빌드는 GitHub Actions(macos-latest).
+
+## 2026-12-07 기능 대조 2차 (YJ: "다른 기능도 똑같은지 점검 및 구현해줘")
+- **대조 방법**: 엔진(engine/*.js)이 내보내는 모든 행동(act v)을 뽑아 안드로이드(native/shell)와 iOS 가 각각 처리하는지 글자 그대로 비교 + 안드로이드 HANDOFF s461~s499 의 앱 쪽 항목 대조. 안드로이드만 처리하던 것: `mp.find` · 지하철 `mp.loc` · `rd.stop` · `rh.ld.m./g.` · `rh.room.` (`wk.*` 는 안드로이드도 안 쓰는 옛 도보 시트라 제외).
+- **홈 · 경로 결과(HomeTab)**:
+  - 경로 찾기 두 단계(안드로이드 goRoute · RouteFetchCore): `&live=0` 빠른 응답을 먼저 그리고 엔진 `follow.next == "full"` 이면 전체를 한 번 더(바꿔 끼우기 — 보던 탭 그대로). 같은 출발 · 도착은 지난 결과를 먼저(SWR: 8초 안 그대로 · 10분 안 먼저 보이고 뒤에서 새로).
+  - '예상' 버스 구간 다시 받기(retryEstimated): `follow.retry` 간격마다 `&pm · &pa` 로 다시 받아 `follow.better` 일 때만 바꾼다. 기준시각을 고른 경우 · 장거리 편이 든 결과는 하지 않는다.
+  - 결과 카드 공지 · 지연 제보: 결과 `info.sec` 노선으로 `/line-notices` · board `/lalerts` 를 받아 사실 `off · al` 로(60초 안 다시 안 받음).
+  - 장거리 다른 편(`rh.ld.m.<i>` 수단 · `rh.ld.g.<i>` 등급): 엔진 `info.ld` 질의를 지난 탐색(lastQs)에 붙여 다시 받아 사실 `ld2` 로. 받은 편은 기억해 두고 다시 누르면 바로.
+  - `rh.room.<i>` 노선 방 보기 → 커뮤니티 소통방 그 노선 방(`chat_sel` · `cc_mode=chat`). 세부경로 시트 `rd.stop`(탑승 안내 종료). 확정한 경로는 `rh.close` 로 닫지 못한다(안드로이드 R_LOCK 과 같은 안내).
+- **노선도(MapTab · MetroMap)**:
+  - 지하철 역 검색(머리줄 입력칸 `mq`, 엔터 `mp.find`): 엔진 `info.find` 역으로 노선도를 옮기고(배율 css 1.6 이상) 그 역 팝업을 연다. 못 찾으면 "'○○' 역을 찾지 못했어요". 지하철 `📍 내 위치`(`mp.loc`): 위치 확인 → `info.near` 가장 가까운 역으로. `MetroData.findLabel` = 안드로이드와 같은 규칙(띄어쓰기 무시 · 같은 이름 먼저 · 포함).
+  - 버스: 요청에 `svo:1`(서버 조기 반환) · `nf`(새로고침은 정류장 목록도 새로 — 같은 칸 1분 안은 보관본) · `fl`(세 번 다시 받아도 빈 곳은 '다시 시도 ›') · `nx`(방향 이름 표, 기기 `bnx` 최대 400) · `ord`(`map_busord`). 응답 `bres`(서버가 받아 준 본문)를 모아 두고 `r` 목록은 버린다. 서버가 못 받은 곳(`svf`)은 1.5 · 3 · 4.5초 뒤 다시, '비어 있음' 도착정보는 1.5~12초 간격 여섯 번까지 조용히 다시. `mp.rt`(다시 시도)는 정류장 목록을 두고 도착정보 · 경유노선만 다시.
+- **아직 다른 것**: 주변 정류장 카드 길게 눌러 끌어서 순서 바꾸기(안드로이드 ScreenView ReorderHost · MapCore.reorderNear) — 다음 차례. 장거리 편 미리 받기(maybePrefetchLd)는 누를 때 받는다.
 
 ## 2026-12-06 안드로이드 s485~s499 따라잡기 (YJ: "ios부분도 안드로이드와 똑같이 모든 부분을 구현해줘. 길동무 부터")
 - **서버 쪽(s488 · s489 · s498 · s499 탑승 알림 규칙 · 9호선 급행 · express 표시)**: iOS 탑승 루프는 /ride-standby 를 부르므로 운영 엔진(s499)이 그대로 적용된다 — 앱 변경 없음. s487 '타자마자 울림' · '새 경로가 옛 루프를 바꿈'(RideLoop.start 가 stop 부터)도 이미 같다.
