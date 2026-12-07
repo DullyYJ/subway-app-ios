@@ -19,6 +19,24 @@ final class BusCdTests: XCTestCase {
         XCTAssertEqual(cd.rem("k", sec: 240, ph: "1번째전", now: t0.addingTimeInterval(80)), 240, accuracy: 0.001)         // 초가 같아도 몇 번째전이 달라졌으면 다른 값
         XCTAssertEqual(cd.age("k", sec: 240, ph: "1번째전", now: t0.addingTimeInterval(95)), 15, accuracy: 0.001)
     }
+    // s504: 이미 다 센 버스의 낡은 값(같은 몇 번째전 · 더 긴 초)이 다시 와도 되돌려 세지 않는다(안드로이드 ScreenJvmTest 와 같은 값)
+    func testHoldRule() {
+        XCTAssertTrue(BusCd.cdHold(-30, 125, samePh: true))          // 지나간 차에 같은 '2번째전 2분 05초'
+        XCTAssertTrue(BusCd.cdHold(40, 95, samePh: true))            // 거의 다 온 차
+        XCTAssertFalse(BusCd.cdHold(-30, 1026, samePh: false))       // 다음 차(17분 10번째전)
+        XCTAssertFalse(BusCd.cdHold(-30, 125, samePh: false))        // 차가 움직였다
+        XCTAssertFalse(BusCd.cdHold(300, 340, samePh: true))         // 아직 한참 남은 차의 늘어난 값(정체)
+        XCTAssertFalse(BusCd.cdHold(20, 10, samePh: true))           // 새 값이 더 짧다
+        XCTAssertFalse(BusCd.cdHold(-100, 400, samePh: true))        // 5분 넘게 차이 — 다른 차
+    }
+    func testPassedBusIsNotReset() {
+        let cd = BusCd()
+        _ = cd.rem("k", sec: 125, ph: "2번째전", now: t0)
+        // 2분 35초 뒤(이미 지나감) 같은 정거장 수에 비슷한 값(120초)이 다시 와도 처음부터 세지 않는다
+        XCTAssertEqual(cd.rem("k", sec: 120, ph: "2번째전", now: t0.addingTimeInterval(155)), -30, accuracy: 0.001)
+        // 다음 차(정거장 수가 바뀜)는 새 값 그대로
+        XCTAssertEqual(cd.rem("k", sec: 1026, ph: "10번째전", now: t0.addingTimeInterval(160)), 1026, accuracy: 0.001)
+    }
     func testSourceAgeCountsAlreadyElapsed() {
         let cd = BusCd()
         cd.setSourceAge(90)                                                           // 90초 전에 받아 둔 옛 화면
