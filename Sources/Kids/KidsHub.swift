@@ -19,6 +19,8 @@ final class KidsHub: ObservableObject {
     @Published var note: String? = nil
     @Published var busy = false
     @Published var scanOpen = false
+    /// s502 보안(안드로이드 confirmKidsJoin): 밖에서 연 연결 링크(gildongmu-kids://pair?k=…)는 바로 잇지 않고 확인창을 먼저 — 다른 사람이 보낸 링크로 몰래 연결되지 않게. 값 = 시크릿 키.
+    @Published var pairAsk: String? = nil
     @Published private(set) var start = false
 
     private let ud = UserDefaults.standard
@@ -207,8 +209,10 @@ final class KidsHub: ObservableObject {
     }
     func join(from url: URL) {
         guard url.scheme == "gildongmu-kids", let c = KidsHub.codeOf(url.absoluteString) else { return }
-        act("kl.join", t: c)
+        pairAsk = c          // s502: 확인창에서 [연결]을 눌러야 잇는다(앱 안 QR 찍기는 그대로 곧바로)
     }
+    /// 확인창의 [연결].
+    func confirmPair() { guard let c = pairAsk else { return }; pairAsk = nil; act("kl.join", t: c) }
 }
 
 /// 키즈 팝업 · 허브를 앱 위에 띄운다. 서버가 준 화면을 NodeView 로 그리고, 눌림은 모두 KidsHub.act 로 보낸다.
@@ -227,6 +231,12 @@ struct KidsHubLayer: ViewModifier {
                 hub.act(x.v, id: x.id, t: x.t)
             }
             .onOpenURL { hub.join(from: $0) }
+            .alert("길동무 패밀리와 연결할까요?", isPresented: Binding(get: { hub.pairAsk != nil }, set: { if !$0 { hub.pairAsk = nil } })) {
+                Button("취소", role: .cancel) { hub.pairAsk = nil }
+                Button("연결") { hub.confirmPair() }
+            } message: {
+                Text("가족구성원 폰의 길동무 패밀리 QR을 직접 찍어서 열었다면 [연결]을 눌러 주세요.\n다른 사람이 보낸 링크라면 [취소]를 눌러 주세요.")
+            }
             .task { hub.refreshLink(force: true); await hub.demoFromArgs() }
             .sheet(isPresented: $hub.sheetOpen) {
                 KidsPanel(pal: pal, screen: hub.sheet, onClose: { hub.sheetOpen = false }).environmentObject(host)
