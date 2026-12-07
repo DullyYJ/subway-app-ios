@@ -12,7 +12,8 @@ final class CmCore {
 
     static let kOn = "cm_on", kMorn = "cm_morn", kEve = "cm_eve", kDays = "cm_days"
     /// 장소 칸 이름(엔진 SETTINGS_PICK 의 키와 같다): 출근 출발 · 출근 도착 · 퇴근 출발 · 퇴근 도착.
-    static let pk = ["from", "to", "eFrom", "eTo"]
+    static let pk = ["from", "to", "eFrom", "eTo", "via", "eVia"]          // s500 via · eVia: 출근 · 퇴근 환승역(지하철역 이름만 — cm_via · cm_evia)
+    static func isVia(_ k: String) -> Bool { k == "via" || k == "eVia" }
     /// 눌림 결과(비트) — 부르는 쪽이 이 값을 보고 다시 그리기 · 알림 다시 예약 · 미리보기 · 닫기 · 버스 정류장 찾기를 한다.
     enum R {
         static let none = 0, render = 1, resched = 2, test = 4, close = 8, bus = 16
@@ -122,6 +123,11 @@ final class CmCore {
     static func parseRoute(_ d: Data) -> (Pt, Pt)? {
         guard let m = Json.obj(d) as? [String: Any], let r = m["route"] as? [String: Any], let a = pt(r["from"]), let b = pt(r["to"]) else { return nil }
         return (a, b)
+    }
+    /// s500: /commute-brief 응답 route.via — 엔진이 정한 꼭 거칠 환승역 이름(없으면 "").
+    static func parseVia(_ d: Data) -> String {
+        guard let m = Json.obj(d) as? [String: Any], let r = m["route"] as? [String: Any], let v = r["via"] as? String else { return "" }
+        return String(v.prefix(30))
     }
     private static func pt(_ o: Any?) -> Pt? {
         guard let m = o as? [String: Any], let nm = m["name"] as? String, let la = (m["lat"] as? NSNumber)?.doubleValue, let lo = (m["lng"] as? NSNumber)?.doubleValue,

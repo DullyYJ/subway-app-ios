@@ -54,7 +54,7 @@ final class CpkCore {
         var r = R.render
         let qq = q.trimmingCharacters(in: .whitespaces)
         if qq.count < 2 { bus = []; pl = []; fetchedQ = "" }
-        else if qq != fetchedQ { r |= R.fetch }
+        else if qq != fetchedQ && !CmCore.isVia(k) { r |= R.fetch }          // s500: 환승역은 지하철역만(엔진 역 표) — 버스 · 장소는 찾지 않는다
         return r
     }
     /// 찾으러 갈 글자(fetch 뒤 앱이 부른다).
