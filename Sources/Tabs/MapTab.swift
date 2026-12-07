@@ -314,7 +314,7 @@ final class MapModel: ObservableObject {
             if mode == "bus" { busFailAt = Date(); busRes.merge(arrStash) { cur, _ in cur }; arrStash = [:] }          // 받기가 실패했다 — 8초 뒤 다시(박자를 기다리지 않는다)
             if body == nil { error = "노선도를 받지 못했어요" }; return
         }
-        if mode == "bus" { BusCd.shared.setSourceAge(0); busAt = Date(); busFailAt = nil; busLL = gps; arrStash = [:] }
+        if mode == "bus" { BusCd.shared.setSourceAge(0); busAt = Date(); busFailAt = nil; busLL = gps; arrStash = [:]; MapModel.busSession = true }
         body = s; error = nil
         readInfo(d)
         afterBusLoad()
@@ -356,6 +356,7 @@ final class MapModel: ObservableObject {
             busLocAt = now
             if let g = gps, let o = busLL, abs(g.0 - o.0) > 0.0005 || abs(g.1 - o.1) > 0.0005 { busRes = [:]; busSel = -1; busRefresh(); return }
         }
+        if busHeld { return }          // s505: 다른 탭을 다녀왔다 — 받은 지 5분까지는 시간만 줄인다(위치가 바뀌면 위에서 새로 받는다)
         if let f = busFailAt, now.timeIntervalSince(f) >= MapModel.arrRetry { busRefresh(); return }
         guard let b = body else { return }
         let sc = BusCd.shared.scan(b.body, now: now)
@@ -365,8 +366,23 @@ final class MapModel: ObservableObject {
     }
     /// 앱이 앞으로 돌아왔을 때: 마지막으로 받은 지 15초가 넘었으면 박자를 기다리지 않고 곧바로 조용히 다시 받는다.
     func busStaleKick() {
-        guard mode == "bus", body != nil, !loading, !busAboard, !busRefreshing, Date().timeIntervalSince(busAt) >= MapModel.arrResume else { return }
+        guard mode == "bus", body != nil, !loading, !busAboard, !busRefreshing, !busHeld, Date().timeIntervalSince(busAt) >= MapModel.arrResume else { return }
         busRefresh()
+    }
+
+    // s505 (YJ: "앱에서 한번 훑어서 있는 데이터는 그대로 쓰고 다른 탭을 다녀와도 시간만 줄어들어도 돼 · 약 5분 유지 후 다시 불러와도 되고" — 안드로이드 busHold · busRestoreHeld):
+    //   다른 탭(아래 탭 · 버스/지하철)을 다녀오면 이번 실행에서 받아 둔 같은 자리 · 같은 보기(주변/즐겨찾기) 화면으로 시간만 줄이고, 받은 지 5분이 될 때까지는 다시 받지 않는다(그 뒤 평소 박자).
+    //   위치가 55m 넘게 바뀌면 · 당겨서 새로고침하면 그대로 새로 받는다. 버스 탭에 머물러 보는 동안의 박자(15 · 30 · 90초)는 예전과 같다. 앱을 새로 켰을 때는 붙들지 않는다.
+    static let busHoldSec: TimeInterval = 300
+    static var busSession = false                  // 이번 실행에서 버스 도착정보를 받은 적이 있다(앱을 새로 켠 직후의 옛 화면은 붙들지 않는다)
+    private var busHoldAt: Date? = nil             // 이 시각(busAt)에 받은 도착정보를 들고 있는 중 — 그 뒤 새로 받으면(busAt 이 바뀌면) 저절로 풀린다
+    private var busHeld: Bool { busHoldAt != nil && busHoldAt == busAt && Date().timeIntervalSince(busAt) < MapModel.busHoldSec }
+    /// 기억해 둔 버스 화면이 받은 지 5분 안이면 다시 받지 않고 그 화면에서 시간만 줄인다. 그렇게 했으면 true(아니면 예전처럼 받는다).
+    func holdCached() -> Bool {
+        guard mode == "bus", MapModel.busSession, head != nil, body != nil, busSel < 0, busPin == nil, let k = bKey(),
+              let age = ScreenCache.shared.age(k), age >= 0, age < MapModel.busHoldSec else { return false }
+        busAt = Date().addingTimeInterval(-age); busHoldAt = busAt; busLL = gps; busLocAt = Date(); busFailAt = nil
+        return true
     }
 
     /// 엔진 답의 info.bus.need: [{k, url}] — 받아 올 주소(최대 64).
@@ -400,6 +416,7 @@ final class MapModel: ObservableObject {
         else if v.hasPrefix("f:") { ud.set(String(v.dropFirst(2)), forKey: "map_flt") }
         else { return }
         useCache()          // 본 적 있는 칸이면 그 화면을 먼저(새로 받으면 바꾼다)
+        if v == "m:bus", holdCached() { return }          // s505: 버스/지하철을 다녀왔다 — 받아 둔 도착정보로 시간만 줄인다
         Task { await load() }
     }
     func call(_ v: String, host: Host) {
@@ -560,7 +577,8 @@ struct MapTab: View {
         }
         .background(pal.color("bg") ?? Color(.systemBackground))
         .task {
-            LocationStore.shared.start(); await m.loadMetro(); await m.load()
+            LocationStore.shared.start(); await m.loadMetro()
+            if !m.holdCached() { await m.load() }          // s505: 다른 탭을 다녀왔다 — 받은 지 5분 안이면 기억해 둔 화면에서 시간만 줄인다
             // 확인용(-mapStn 강남 [-mapTt 1]): 그 역의 팝업(과 시간표)을 자동으로 연다 — 캐릭터 놀이터 · 팝업 모양 확인
             if let n = UserDefaults.standard.string(forKey: "mapStn"), !n.isEmpty {
                 m.tapStation(n)

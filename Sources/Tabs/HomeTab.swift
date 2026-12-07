@@ -7,7 +7,7 @@ import CoreLocation
 ///  ② 지하철 후보는 엔진이 거르고(info.pk.u), 버스정류장·장소 후보는 앱이 받아(/suggest) 엔진에 실어 보낸다.
 ///  ③ [경로 탐색]: 고른 두 곳의 좌표로 GET /route-v2-app 을 받아 그대로 들고 있다가 POST /screen/result 에 실어, 나온 결과 화면을 홈 화면 아래에 이어 붙인다.
 /// 이번 단계에 없는 것: 기준시각 고르기 · 경로 확정(탑승 안내) · 세부경로 시트 · 즐겨찾기 · 홈 카드(AI 승무원 · 혼잡도 · 대화) · 장면.
-struct HLoc {
+struct HLoc: Equatable {
     var type = "", name = "", line = "", qname = ""
     var lat = 0.0, lng = 0.0
     var ok: Bool { lat != 0 && lng != 0 && !name.isEmpty }
@@ -377,6 +377,10 @@ final class HomeModel: ObservableObject {
         return (a, b, l0 != nil && l0!.type == "subway" && l0!.name == a ? l0!.line : "", l1 != nil && l1!.type == "subway" && l1!.name == b ? l1!.line : "")
     }
     func clearRoute() { routeRaw = ""; ld2Raw = ""; lastQs = ""; reloadSoon() }
+    // s500 환승역(출퇴근 [출근하기] — 안드로이드 HomeCore.setVia · viaNow · withVia): 그때의 출발 · 도착 칸이 그대로일 때만 경로 질의에 &via= 를 싣는다(바꾸기 · 다시 고르기면 자연히 빠진다).
+    private var via = "", viaS: HLoc? = nil, viaD: HLoc? = nil
+    func setVia(_ nm: String) { via = String(nm.trimmingCharacters(in: .whitespaces).prefix(30)); viaS = loc[0]; viaD = loc[1] }
+    var viaNow: String { !via.isEmpty && loc[0] != nil && loc[0] == viaS && loc[1] == viaD ? via : "" }
     private var snap: (loc: [HLoc?], text: [String])? = nil
     func pickSnap() { snap = (loc, text) }
     func pickRestore(_ startName: String) {
@@ -454,8 +458,10 @@ final class HomeModel: ObservableObject {
         guard let s = loc[0], let d = loc[1], s.ok, d.ok else { host.say("출발지와 도착지를 목록에서 골라 주세요"); return }
         let picked = baseMs >= 0
         let base = picked ? baseMs : nowMs()
-        let qs = "SX=\(num(s.lng))&SY=\(num(s.lat))&EX=\(num(d.lng))&EY=\(num(d.lat))&baseMs=\(base)" + (picked ? "&bf=1" : "")
+        var qs = "SX=\(num(s.lng))&SY=\(num(s.lat))&EX=\(num(d.lng))&EY=\(num(d.lat))&baseMs=\(base)" + (picked ? "&bf=1" : "")
             + "&SN=\(enc(String((s.qname.isEmpty ? s.name : s.qname).prefix(60))))&EN=\(enc(String((d.qname.isEmpty ? d.name : d.qname).prefix(60))))"
+        let vn = viaNow
+        if !vn.isEmpty { qs += "&via=" + enc(vn) }          // s500: [출근하기]가 정한 환승역
         let url = Servers.base + "/route-v2-app?" + qs
         let a = s.qname.isEmpty ? text[0] : s.qname, b = text[1]
         let bt: Int64 = picked ? base : -1, rb = nowMs()

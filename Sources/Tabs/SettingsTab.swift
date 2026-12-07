@@ -31,7 +31,7 @@ final class SettingsModel: ObservableObject {
         let rl = ud.string(forKey: "ride_log_off") == "1" ? 0 : 1
         let cm = CmCore.on() ? 1 : 0
         // cmi/cmh/cmf: 출퇴근 브리핑을 설정 화면 안에 펼친다(안드로이드 ShellCore.settingsFacts). pgs: 이 앱이 열 수 있는 하위 화면(나머지 줄은 엔진이 감춘다)
-        return "{\"id\":\(Json.q(id)),\"np\":{\(np)},\"ovl\":0,\"sam\":0,\"samw\":0,\"cm\":\(cm),\"cmi\":1,\"cmh\":1,\"cmf\":\(CmCore.inlineFacts()),\"cmm\":1,\"errn\":0,\(WlCore.settingsFacts()),\"pgs\":[\"cm\",\"arr\",\"notif\",\"conv\",\"wl\"],\"rl\":\(rl),\"th\":\(Json.q(theme))}"
+        return "{\"id\":\(Json.q(id)),\"np\":{\(np)},\"ovl\":0,\"sam\":0,\"samw\":0,\"cm\":\(cm),\"cmi\":1,\"cmh\":1,\"cmv\":1,\"cmf\":\(CmCore.inlineFacts()),\"cmm\":1,\"errn\":0,\(WlCore.settingsFacts()),\"pgs\":[\"cm\",\"arr\",\"notif\",\"conv\",\"wl\"],\"rl\":\(rl),\"th\":\(Json.q(theme))}"
     }
     private func url(_ p: String? = nil) -> String {
         let f = facts().addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
