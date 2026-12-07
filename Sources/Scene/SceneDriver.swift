@@ -79,7 +79,9 @@ final class SceneDriver: ObservableObject, SceneHost {
         lock.lock(); defer { lock.unlock() }
         if js == json && core.isRunning() { return true }
         json = js; trainPosCache = nil
-        return core.apply(SceneModel.parse(js))
+        let r = SceneModel.parse(js)
+        if r.look.wxKnown { OpenWx.save(r.look.wk) }          // 다음에 켤 때 오프닝 배경이 쓸 마지막 날씨(엔진이 정한 종류만 — 안드로이드 OpenWx.save)
+        return core.apply(r)
     }
     func stop() { lock.lock(); core.stop(); lastT = 0; lock.unlock() }
     /// 화면에 다시 나타났을 때: 시간 점프 없이 새로 시작한다.
