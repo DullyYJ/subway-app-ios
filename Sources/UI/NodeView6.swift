@@ -86,7 +86,9 @@ final class BusCd: @unchecked Sendable {
     func setSourceAge(_ s: TimeInterval) { lock.lock(); srcAge = max(0, s); srcUntil = Date().addingTimeInterval(1.5); lock.unlock() }
     private func ensure(_ key: String, _ sec: Double, _ ph: String, _ now: Date) -> St {
         if let s = st[key], s.sec == sec, s.ph == ph { return s }
-        let s = St(sec: sec, t0: now.addingTimeInterval(now < srcUntil ? -srcAge : 0), ph: ph)
+        let age0 = now < srcUntil ? srcAge : 0
+        if let s = st[key], BusCd.cdHold(s.sec - now.timeIntervalSince(s.t0), sec - age0, samePh: s.ph == ph) { return s }          // s504: 이미 다 센 차(지나간 차)의 낡은 값이 다시 와도 처음부터 다시 세지 않는다
+        let s = St(sec: sec, t0: now.addingTimeInterval(-age0), ph: ph)
         st[key] = s
         if st.count > 400 { st = st.filter { now.timeIntervalSince($0.value.t0) < 600 } }
         return s
@@ -101,6 +103,11 @@ final class BusCd: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         return now.timeIntervalSince(ensure(key, sec, ph, now).t0)
     }
+    /// s504 (YJ: 버스가 이미 갔는데 다른 탭을 갔다 오면 시간이 다시 처음으로 돌아가 안 온 것처럼 보인다 — 안드로이드 ScreenCore.cdHold): 같은 도착 칸에 새 값이 와도 되돌려 세지 않을 때인가.
+    /// 흐르던 카운트다운이 이미 다 됐거나 60초 안이고(run ≤ 60), 몇 번째전은 그대로인데 새 값이 더 길다(5분 안) → 공공 API 의 낡은 스냅샷(지나간 차) — 흐르던 값을 지킨다
+    /// (그 뒤는 유통기한이 지나 '확인 중' → 곧 다시 받기). 정거장 수가 바뀌었거나 · 아직 한참 남은 차의 늘어난 값(정체) · 5분 넘게 차이 나면 새 값. run · nw 는 지금 기준 남은 초.
+    static let cdHoldDue = 60.0, cdHoldMax = 300.0
+    static func cdHold(_ run: Double, _ nw: Double, samePh: Bool) -> Bool { samePh && run <= cdHoldDue && nw > run && nw - run < cdHoldMax }
     static func key(_ stop: String, _ row: [String: Any], _ k: Int) -> String { stop + "|" + (row["no"] as? String ?? "") + "|" + (row["dir"] as? String ?? "") + "|" + String(k) }
     /// 화면 본문의 모든 도착 칸: 가장 빨리 오는 차의 남은 초(없으면 nil) · 엔진이 정한 유통기한(ex)이 지나 '확인 중'이 된 칸이 있는지(안드로이드 minArrRemainSec · arrStale).
     func scan(_ nodes: [Node], now: Date = Date()) -> (minRem: Double?, stale: Bool) {
