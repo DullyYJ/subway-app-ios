@@ -179,6 +179,7 @@ enum CommuteAlarm {
             guard st == 200, let rt = CmCore.parseRoute(d) else { host.say("출퇴근 장소를 먼저 설정해 주세요 (설정 > 출퇴근 브리핑)"); return }
             home.setPlace(HomeModel.START, type: rt.0.bus ? "bus" : "subway", name: rt.0.name, line: "", lat: rt.0.lat, lng: rt.0.lng)
             home.setPlace(HomeModel.DEST, type: rt.1.bus ? "bus" : "subway", name: rt.1.name, line: "", lat: rt.1.lat, lng: rt.1.lng)
+            home.setVia(CmCore.parseVia(d))                                       // s500: 설정한 환승역을 거치는 경로로
             home.clearRoute()
             host.tab = "home"
             try? await Task.sleep(nanoseconds: 400_000_000)

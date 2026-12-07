@@ -102,8 +102,35 @@ final class RideLoop: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         if out.count < 2 { return "" }
         let boarded = st["wait"] == nil && (eta["boarded"] as? Bool) != false
-        let res: [String: Any] = ["here": max(0, cur), "boarded": boarded, "key": String(((st["tripSig"] as? String) ?? "").prefix(40)), "nodes": out]
+        var res: [String: Any] = ["here": max(0, cur), "boarded": boarded, "key": String(((st["tripSig"] as? String) ?? "").prefix(40)), "nodes": out]
+        if let x = st["xw"] as? [String: Any], let i = x["i"] as? NSNumber { res["xw"] = i.intValue }          // s500: 환승 대기 중이면 기다리는 탑승 노드 — 장면이 내린 정류장이 아니라 다음 탈것(역 승강장)에서 기다린다(정하는 것은 엔진)
+        let e = Self.sceneEta(st["etaMs"]); if e > 0 { res["eta"] = e }          // s456: 도착지 도착 예정(엔진 state.etaMs 마지막 칸, 분 단위) — 홈 브리핑이 그대로 쓴다
         return js(res)
+    }
+    /// state.etaMs 의 마지막 유효 칸(ms) → 분 단위로 내림. 없으면 0(안드로이드 RideCore.sceneEta — 값을 만들지 않고 옮길 뿐).
+    nonisolated static func sceneEta(_ o: Any?) -> Int64 {
+        guard let l = o as? [Any] else { return 0 }
+        for v in l.reversed() { if let n = v as? NSNumber { let d = n.doubleValue; if d.isFinite, d > 0 { return Int64((d / 60000).rounded(.down)) * 60000 } } }
+        return 0
+    }
+    /// s500 (YJ: "나는 991 탔는데 77로 인식해" — 안드로이드 RideCore.busJson · busNos): 안내가 따라가는 버스 번호를 버스 구간 차례대로 ["991","6"].
+    /// 팝업 · 중간 환승에서 고른 번호로 엔진이 바꿔 둔 state.eta.nodes 의 lineName 을 옮겨 담을 뿐 — 결과 카드 · AI 브리핑이 이 번호로 보이게 하는 일은 엔진(result.js resRideBus)이 한다.
+    private var busSrc = "", busOut = ""
+    private func busJson() -> String { if stateJson != busSrc { busSrc = stateJson; busOut = Self.busNos(stateJson) }; return busOut }
+    nonisolated static func busNos(_ state: String) -> String {
+        guard state.count >= 3, let o = (try? JSONSerialization.jsonObject(with: Data(state.utf8))) as? [String: Any],
+              let eta = o["eta"] as? [String: Any], let nodes = eta["nodes"] as? [Any] else { return "" }
+        var out: [String] = [], prev: String? = nil
+        for x in nodes {
+            let n = x as? [String: Any]
+            let bus = (n?["isBus"] as? Bool) == true && (n?["isSub"] as? Bool) != true
+            var ln: String? = nil
+            if bus { if let v = n?["lineName"] { ln = "\(v)" } else { ln = "null" } }
+            if let l = ln, l != prev, out.count < 8 { out.append(String(l.prefix(14))) }
+            prev = ln
+        }
+        guard !out.isEmpty, let d = try? JSONSerialization.data(withJSONObject: out), let s = String(data: d, encoding: .utf8) else { return "" }
+        return s
     }
 
     /// 경로 카드 오른쪽 칸([탑승] · [환승])을 눌렀다 — 다음 걸음에 act 로 엔진에 알린다(안드로이드 pendingAct).
@@ -131,7 +158,8 @@ final class RideLoop: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func q(_ s: String) -> String { js([s]).dropFirst().dropLast().description }
     private func rebuild() {
         LivePosStore.shared.set(running ? posJson : "")
-        rideJson = "{\"on\":1,\"text\":\(q(text))" + (dtJson.count > 2 ? ",\"dt\":\(q(text))" : "") + (rowJson.count > 2 ? ",\"row\":\(rowJson)" : "") + "}"
+        let bj = busJson()
+        rideJson = "{\"on\":1,\"text\":\(q(text))" + (dtJson.count > 2 ? ",\"dt\":\(q(text))" : "") + (rowJson.count > 2 ? ",\"row\":\(rowJson)" : "") + (bj.count > 2 ? ",\"bus\":\(bj)" : "") + "}"
         lvJson = "{\"cur\":\(cur),\"pos\":\(posJson),\"arr\":\(arrJson)\(waitJson)" + (dtJson.count > 2 ? ",\"dt\":\(dtJson)" : "") + "}"
     }
     /// 걸음 응답에서 탑승 사실(상주 글 · 줄 · 위치 · 도착 시각 · 승차 대기)을 옮겨 담는다.
