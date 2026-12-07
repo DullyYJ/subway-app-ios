@@ -7,7 +7,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @State private var hdrAt = Int(Date().timeIntervalSince1970 * 1000)          // 맨 위 문구를 받은 때(켤 때 · 10분마다만 바뀐다 — 안드로이드 loadHdr/hdrTick)
     @State private var prefetchAt = Date()          // 탭 막대 · 탭 화면을 미리 받은 때
-    @State private var splash: SplashAd.Pick? = nil          // 시작 화면 직접 광고(받아 둔 그림이 있을 때만 — 지금은 서버에 광고가 없어 뜨지 않는다)
+    @State private var opening: OpenView.Plan? = nil          // 켤 때 길동무 친구들 인사(안드로이드 OpenHost) — 광고(받아 둔 그림이 있을 때만)는 그 아래 칸에
     private static var splashDone = false
     private var pal: Palette { theme == "dark" ? .dark : .light }          // 안드로이드 ShellCore.theme: dark 아니면 모두 파스텔(밝은 쪽) — 폰의 다크 모드를 따라가지 않는다
 
@@ -74,15 +74,17 @@ struct RootView: View {
                 if let b = host.cmb { DlgCard(screen: b, pal: pal) { _ in host.cmbAct("cmb.ok") } }          // 출퇴근 브리핑 창(알림을 누르면)
             }
         }
-        .overlay {          // s501 시작 화면 직접 광고(안드로이드 OpenView 광고 칸): 켤 때 한 번 · 탑승 안내 중 · 가족 화면으로 켤 때는 띄우지 않는다
-            if let a = splash { SplashAdView(ad: a, pal: pal) { splash = nil }.transition(.identity) }
+        .overlay {          // s299 오프닝 + s501 광고 칸(안드로이드 OpenHost.show(a, ad)): 켤 때 한 번 · 광고는 탑승 안내 중엔 넣지 않는다
+            if let o = opening { OpenView(plan: o) { opening = nil }.transition(.identity) }
         }
         .environmentObject(host)
         .onAppear {
             RideLoop.shared.host = host; CommuteAlarm.attach(host); FirstRun.host = host; FirstRun.begin(); HomeModel.shared.restoreRideIfAny()
             if !RootView.splashDone {
                 RootView.splashDone = true
-                if !RideLoop.shared.running, !KidsHub.shared.start { splash = SplashAd.pick() }          // 받아 둔 목록 · 그림으로만 고른다(통신을 기다리지 않는다)
+                if !CommandLine.arguments.contains("-skipSetup") {          // CI 화면 찍기는 오프닝 없이
+                    opening = OpenView.plan(ad: RideLoop.shared.running ? nil : SplashAd.pick())          // 광고는 받아 둔 목록 · 그림으로만 고른다(통신을 기다리지 않는다)
+                }
                 SplashAd.refreshLater(5)                                                              // 켜고 5초 뒤 목록 · 그림을 새로 받아 둔다(다음에 켤 때 쓴다)
             }
         }
