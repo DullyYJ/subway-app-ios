@@ -1,0 +1,300 @@
+Test Case '-[GildongmuTests.AdCoreTests testPickRules]' started.
+Test Case '-[GildongmuTests.AdCoreTests testPickRules]' passed (0.010 seconds).
+Test Case '-[GildongmuTests.AdCoreTests testSizeGuard]' started.
+Test Case '-[GildongmuTests.AdCoreTests testSizeGuard]' passed (0.002 seconds).
+Test Suite 'AdCoreTests' passed at 2026-12-07 21:47:21.989.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.030 (0.034) seconds
+Test Suite 'BusCdTests' started at 2026-12-07 21:47:21.994.
+Test Case '-[GildongmuTests.BusCdTests testArrGapAndKeys]' started.
+Test Case '-[GildongmuTests.BusCdTests testArrGapAndKeys]' passed (0.005 seconds).
+Test Case '-[GildongmuTests.BusCdTests testChangedValueRestartsFromNewValue]' started.
+Test Case '-[GildongmuTests.BusCdTests testChangedValueRestartsFromNewValue]' passed (0.002 seconds).
+Test Case '-[GildongmuTests.BusCdTests testHoldRule]' started.
+Test Case '-[GildongmuTests.BusCdTests testHoldRule]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.BusCdTests testPassedBusIsNotReset]' started.
+Test Case '-[GildongmuTests.BusCdTests testPassedBusIsNotReset]' passed (0.002 seconds).
+Test Case '-[GildongmuTests.BusCdTests testSameValueKeepsRunningStart]' started.
+Test Case '-[GildongmuTests.BusCdTests testSameValueKeepsRunningStart]' passed (1.292 seconds).
+Test Case '-[GildongmuTests.BusCdTests testScanFindsMinRemainAndStale]' started.
+Test Case '-[GildongmuTests.BusCdTests testScanFindsMinRemainAndStale]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.BusCdTests testSourceAgeCountsAlreadyElapsed]' started.
+Test Case '-[GildongmuTests.BusCdTests testSourceAgeCountsAlreadyElapsed]' passed (0.001 seconds).
+Test Suite 'BusCdTests' passed at 2026-12-07 21:47:23.303.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 1.303 (1.309) seconds
+Test Suite 'ChipPickTests' started at 2026-12-07 21:47:23.304.
+Test Case '-[GildongmuTests.ChipPickTests testLightFromSwipe]' started.
+Test Case '-[GildongmuTests.ChipPickTests testLightFromSwipe]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.ChipPickTests testPressingOnTabDoesNothing]' started.
+Test Case '-[GildongmuTests.ChipPickTests testPressingOnTabDoesNothing]' passed (0.002 seconds).
+Test Case '-[GildongmuTests.ChipPickTests testRtabSwapStyles]' started.
+Test Case '-[GildongmuTests.ChipPickTests testRtabSwapStyles]' passed (0.002 seconds).
+Test Case '-[GildongmuTests.ChipPickTests testSigChangesWithOnTab]' started.
+Test Case '-[GildongmuTests.ChipPickTests testSigChangesWithOnTab]' passed (0.002 seconds).
+Test Suite 'ChipPickTests' passed at 2026-12-07 21:47:24.203.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.007 (0.899) seconds
+Test Suite 'CmCoreTests' started at 2026-12-07 21:47:24.203.
+Test Case '-[GildongmuTests.CmCoreTests testDayAndPresetActions]' started.
+Test Case '-[GildongmuTests.CmCoreTests testDayAndPresetActions]' passed (0.010 seconds).
+Test Case '-[GildongmuTests.CmCoreTests testDefaultsAndHm]' started.
+Test Case '-[GildongmuTests.CmCoreTests testDefaultsAndHm]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.CmCoreTests testOccBodyShape]' started.
+Test Case '-[GildongmuTests.CmCoreTests testOccBodyShape]' passed (0.002 seconds).
+Test Case '-[GildongmuTests.CmCoreTests testParsers]' started.
+Test Case '-[GildongmuTests.CmCoreTests testParsers]' passed (0.002 seconds).
+Test Case '-[GildongmuTests.CmCoreTests testPlaceSaveAndBriefBody]' started.
+Test Case '-[GildongmuTests.CmCoreTests testPlaceSaveAndBriefBody]' passed (0.013 seconds).
+Test Case '-[GildongmuTests.CmCoreTests testSwitchAndTimePicker]' started.
+Test Case '-[GildongmuTests.CmCoreTests testSwitchAndTimePicker]' passed (0.007 seconds).
+Test Suite 'CmCoreTests' passed at 2026-12-07 21:47:24.281.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.036 (0.078) seconds
+Test Suite 'CpkCoreTests' started at 2026-12-07 21:47:24.282.
+Test Case '-[GildongmuTests.CpkCoreTests testBeginEmptyAndFacts]' started.
+Test Case '-[GildongmuTests.CpkCoreTests testBeginEmptyAndFacts]' passed (0.003 seconds).
+Test Case '-[GildongmuTests.CpkCoreTests testBeginReadsSavedPoint]' started.
+Test Case '-[GildongmuTests.CpkCoreTests testBeginReadsSavedPoint]' passed (0.011 seconds).
+Test Case '-[GildongmuTests.CpkCoreTests testSubwayAndMapNaming]' started.
+Test Case '-[GildongmuTests.CpkCoreTests testSubwayAndMapNaming]' passed (0.009 seconds).
+Test Case '-[GildongmuTests.CpkCoreTests testTextFetchAndStaleCands]' started.
+Test Case '-[GildongmuTests.CpkCoreTests testTextFetchAndStaleCands]' passed (0.004 seconds).
+Test Case '-[GildongmuTests.CpkCoreTests testTypedNameOverridesSubway]' started.
+Test Case '-[GildongmuTests.CpkCoreTests testTypedNameOverridesSubway]' passed (0.012 seconds).
+Test Suite 'CpkCoreTests' passed at 2026-12-07 21:47:24.324.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.039 (0.042) seconds
+Test Suite 'GwSimTests' started at 2026-12-07 21:47:24.494.
+Test Case '-[GildongmuTests.GwSimTests testBedThenAllAsleep]' started.
+Test Case '-[GildongmuTests.GwSimTests testBedThenAllAsleep]' passed (0.017 seconds).
+Test Case '-[GildongmuTests.GwSimTests testGeoHorizontalFitsWidget]' started.
+Test Case '-[GildongmuTests.GwSimTests testGeoHorizontalFitsWidget]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.GwSimTests testJRandomMatchesJava]' started.
+Test Case '-[GildongmuTests.GwSimTests testJRandomMatchesJava]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.GwSimTests testPickSetDiffersFromPrev]' started.
+Test Case '-[GildongmuTests.GwSimTests testPickSetDiffersFromPrev]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.GwSimTests testPlanEpisodeCountsAndOrder]' started.
+Test Case '-[GildongmuTests.GwSimTests testPlanEpisodeCountsAndOrder]' passed (0.037 seconds).
+Test Case '-[GildongmuTests.GwSimTests testSimStaysInsideAndDraws]' started.
+Test Case '-[GildongmuTests.GwSimTests testSimStaysInsideAndDraws]' passed (0.085 seconds).
+Test Suite 'GwSimTests' passed at 2026-12-07 21:47:24.642.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.141 (0.148) seconds
+Test Suite 'ImageUrlsTests' started at 2026-12-07 21:47:24.643.
+Test Case '-[GildongmuTests.ImageUrlsTests testUrlsInScreen]' started.
+Test Case '-[GildongmuTests.ImageUrlsTests testUrlsInScreen]' passed (0.003 seconds).
+Test Suite 'ImageUrlsTests' passed at 2026-12-07 21:47:24.647.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.003 (0.004) seconds
+Test Suite 'OpenCoreTests' started at 2026-12-07 21:47:24.647.
+Test Case '-[GildongmuTests.OpenCoreTests testCastAndAt]' started.
+Test Case '-[GildongmuTests.OpenCoreTests testCastAndAt]' passed (0.058 seconds).
+Test Case '-[GildongmuTests.OpenCoreTests testParseAndSlots]' started.
+Test Case '-[GildongmuTests.OpenCoreTests testParseAndSlots]' passed (0.005 seconds).
+Test Case '-[GildongmuTests.OpenCoreTests testPickIds]' started.
+Test Case '-[GildongmuTests.OpenCoreTests testPickIds]' passed (0.039 seconds).
+Test Case '-[GildongmuTests.OpenCoreTests testWeatherAndFade]' started.
+Test Case '-[GildongmuTests.OpenCoreTests testWeatherAndFade]' passed (0.002 seconds).
+Test Suite 'OpenCoreTests' passed at 2026-12-07 21:47:24.753.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.103 (0.106) seconds
+Test Suite 'ParseTests' started at 2026-12-07 21:47:24.753.
+Test Case '-[GildongmuTests.ParseTests testActionSet]' started.
+Test Case '-[GildongmuTests.ParseTests testActionSet]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.ParseTests testCssColors]' started.
+Test Case '-[GildongmuTests.ParseTests testCssColors]' passed (0.002 seconds).
+Test Case '-[GildongmuTests.ParseTests testOkFalse]' started.
+Test Case '-[GildongmuTests.ParseTests testOkFalse]' passed (0.003 seconds).
+Test Case '-[GildongmuTests.ParseTests testOverlayToLiveActivity]' started.
+Test Case '-[GildongmuTests.ParseTests testOverlayToLiveActivity]' passed (0.004 seconds).
+Test Case '-[GildongmuTests.ParseTests testScreenParse]' started.
+Test Case '-[GildongmuTests.ParseTests testScreenParse]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.ParseTests testShopCardActionCarriesNameAndImage]' started.
+Test Case '-[GildongmuTests.ParseTests testShopCardActionCarriesNameAndImage]' passed (0.007 seconds).
+Test Case '-[GildongmuTests.ParseTests testStepBodyShape]' started.
+Test Case '-[GildongmuTests.ParseTests testStepBodyShape]' passed (0.003 seconds).
+Test Case '-[GildongmuTests.ParseTests testSvgPaths]' started.
+Test Case '-[GildongmuTests.ParseTests testSvgPaths]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.ParseTests testWrapLikeAndroid]' started.
+Test Case '-[GildongmuTests.ParseTests testWrapLikeAndroid]' passed (0.002 seconds).
+Test Suite 'ParseTests' passed at 2026-12-07 21:47:24.779.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.023 (0.026) seconds
+Test Suite 'PlayCoreTests' started at 2026-12-07 21:47:24.780.
+Test Case '-[GildongmuTests.PlayCoreTests testCutMakesSixteenFrames]' started.
+Test Case '-[GildongmuTests.PlayCoreTests testCutMakesSixteenFrames]' passed (0.185 seconds).
+Test Case '-[GildongmuTests.PlayCoreTests testEveryCharacterAloneRuns]' started.
+Test Case '-[GildongmuTests.PlayCoreTests testEveryCharacterAloneRuns]' passed (0.093 seconds).
+Test Case '-[GildongmuTests.PlayCoreTests testHostRects]' started.
+Test Case '-[GildongmuTests.PlayCoreTests testHostRects]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.PlayCoreTests testKinds]' started.
+Test Case '-[GildongmuTests.PlayCoreTests testKinds]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.PlayCoreTests testPlayStaysInsideTheBoxForALongTime]' started.
+Test Case '-[GildongmuTests.PlayCoreTests testPlayStaysInsideTheBoxForALongTime]' passed (0.289 seconds).
+Test Case '-[GildongmuTests.PlayCoreTests testRngStaysInUnitRange]' started.
+Test Case '-[GildongmuTests.PlayCoreTests testRngStaysInUnitRange]' passed (0.003 seconds).
+Test Case '-[GildongmuTests.PlayCoreTests testScenesMatchOrder]' started.
+Test Case '-[GildongmuTests.PlayCoreTests testScenesMatchOrder]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.PlayCoreTests testSnapContinuesTheSameScene]' started.
+Test Case '-[GildongmuTests.PlayCoreTests testSnapContinuesTheSameScene]' passed (0.001 seconds).
+Test Suite 'PlayCoreTests' passed at 2026-12-07 21:47:25.360.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.574 (0.580) seconds
+Test Suite 'PrepCoreTests' started at 2026-12-07 21:47:25.360.
+Test Case '-[GildongmuTests.PrepCoreTests testAccuracyAndStreak]' started.
+Test Case '-[GildongmuTests.PrepCoreTests testAccuracyAndStreak]' passed (0.004 seconds).
+Test Case '-[GildongmuTests.PrepCoreTests testExitAndExpire]' started.
+Test Case '-[GildongmuTests.PrepCoreTests testExitAndExpire]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.PrepCoreTests testHavAndEnter]' started.
+Test Case '-[GildongmuTests.PrepCoreTests testHavAndEnter]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.PrepCoreTests testIntervalsAndText]' started.
+Test Case '-[GildongmuTests.PrepCoreTests testIntervalsAndText]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.PrepCoreTests testRadAndPlaces]' started.
+Test Case '-[GildongmuTests.PrepCoreTests testRadAndPlaces]' passed (0.025 seconds).
+Test Case '-[GildongmuTests.PrepCoreTests testSaveLoad]' started.
+Test Case '-[GildongmuTests.PrepCoreTests testSaveLoad]' passed (0.002 seconds).
+Test Suite 'PrepCoreTests' passed at 2026-12-07 21:47:25.398.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.034 (0.037) seconds
+Test Suite 'RetryTests' started at 2026-12-07 21:47:25.398.
+Test Case '-[GildongmuTests.RetryTests testDelayedScreenParses]' started.
+Test Case '-[GildongmuTests.RetryTests testDelayedScreenParses]' passed (0.030 seconds).
+Test Case '-[GildongmuTests.RetryTests testErrorScreen]' started.
+Test Case '-[GildongmuTests.RetryTests testErrorScreen]' passed (0.002 seconds).
+Test Case '-[GildongmuTests.RetryTests testRetryHintFromEngine]' started.
+Test Case '-[GildongmuTests.RetryTests testRetryHintFromEngine]' passed (0.005 seconds).
+Test Suite 'RetryTests' passed at 2026-12-07 21:47:25.436.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.037 (0.038) seconds
+Test Suite 'RideBusTests' started at 2026-12-07 21:47:25.436.
+Test Case '-[GildongmuTests.RideBusTests testBusNosFollowsChosenLineNames]' started.
+Test Case '-[GildongmuTests.RideBusTests testBusNosFollowsChosenLineNames]' passed (0.002 seconds).
+Test Case '-[GildongmuTests.RideBusTests testParseVia]' started.
+Test Case '-[GildongmuTests.RideBusTests testParseVia]' passed (0.130 seconds).
+Test Case '-[GildongmuTests.RideBusTests testSceneEtaTakesLastValidMinute]' started.
+Test Case '-[GildongmuTests.RideBusTests testSceneEtaTakesLastValidMinute]' passed (0.003 seconds).
+Test Suite 'RideBusTests' passed at 2026-12-07 21:47:25.574.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.135 (0.138) seconds
+Test Suite 'RideSaveTests' started at 2026-12-07 21:47:25.574.
+Test Case '-[GildongmuTests.RideSaveTests testDeadlinePrefersFinThenLatestPlusTenMinutes]' started.
+Test Case '-[GildongmuTests.RideSaveTests testDeadlinePrefersFinThenLatestPlusTenMinutes]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.RideSaveTests testSavedRideRejectsBrokenAndClears]' started.
+Test Case '-[GildongmuTests.RideSaveTests testSavedRideRejectsBrokenAndClears]' passed (0.019 seconds).
+Test Case '-[GildongmuTests.RideSaveTests testSavedRideRestoresOnlyWhileFreshAndBeforeDeadline]' started.
+Test Case '-[GildongmuTests.RideSaveTests testSavedRideRestoresOnlyWhileFreshAndBeforeDeadline]' passed (0.023 seconds).
+Test Suite 'RideSaveTests' passed at 2026-12-07 21:47:25.620.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.043 (0.045) seconds
+Test Suite 'RideSwapTests' started at 2026-12-07 21:47:25.620.
+Test Case '-[GildongmuTests.RideSwapTests testApplySwapLeavesUnreadableState]' started.
+Test Case '-[GildongmuTests.RideSwapTests testApplySwapLeavesUnreadableState]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.RideSwapTests testApplySwapMergesAndDropsOldFollow]' started.
+Test Case '-[GildongmuTests.RideSwapTests testApplySwapMergesAndDropsOldFollow]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.RideSwapTests testBoardCalcFirstAndSecondBusLeg]' started.
+Test Case '-[GildongmuTests.RideSwapTests testBoardCalcFirstAndSecondBusLeg]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.RideSwapTests testBoardCalcRejects]' started.
+Test Case '-[GildongmuTests.RideSwapTests testBoardCalcRejects]' passed (0.001 seconds).
+Test Suite 'RideSwapTests' passed at 2026-12-07 21:47:25.627.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.004 (0.007) seconds
+Test Suite 'RowAnimTests' started at 2026-12-07 21:47:25.627.
+Test Case '-[GildongmuTests.RowAnimTests testEaseEndpointsAndMonotonic]' started.
+Test Case '-[GildongmuTests.RowAnimTests testEaseEndpointsAndMonotonic]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.RowAnimTests testFreshWindow]' started.
+Test Case '-[GildongmuTests.RowAnimTests testFreshWindow]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.RowAnimTests testPushInGrowsTheNewSlot]' started.
+Test Case '-[GildongmuTests.RowAnimTests testPushInGrowsTheNewSlot]' passed (0.003 seconds).
+Test Case '-[GildongmuTests.RowAnimTests testSlidesMoveNewAndOldSlot]' started.
+Test Case '-[GildongmuTests.RowAnimTests testSlidesMoveNewAndOldSlot]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.RowAnimTests testSpecParsing]' started.
+Test Case '-[GildongmuTests.RowAnimTests testSpecParsing]' passed (0.007 seconds).
+Test Suite 'RowAnimTests' passed at 2026-12-07 21:47:25.645.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.012 (0.018) seconds
+Test Suite 'ScreenCacheTests' started at 2026-12-07 21:47:25.645.
+Test Case '-[GildongmuTests.ScreenCacheTests testFileNameStable]' started.
+Test Case '-[GildongmuTests.ScreenCacheTests testFileNameStable]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.ScreenCacheTests testPutGetRoundTripAndSkipsDelayed]' started.
+Test Case '-[GildongmuTests.ScreenCacheTests testPutGetRoundTripAndSkipsDelayed]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.ScreenCacheTests testSkeletonKinds]' started.
+Test Case '-[GildongmuTests.ScreenCacheTests testSkeletonKinds]' passed (0.001 seconds).
+Test Suite 'ScreenCacheTests' passed at 2026-12-07 21:47:25.816.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.003 (0.171) seconds
+Test Suite 'SettingsPopTests' started at 2026-12-07 21:47:25.817.
+Test Case '-[GildongmuTests.SettingsPopTests testAdaptConvDropsBackgroundKeepRowAndKeepsTheRest]' started.
+Test Case '-[GildongmuTests.SettingsPopTests testAdaptConvDropsBackgroundKeepRowAndKeepsTheRest]' passed (0.003 seconds).
+Test Case '-[GildongmuTests.SettingsPopTests testAlarmToneIsWav]' started.
+Test Case '-[GildongmuTests.SettingsPopTests testAlarmToneIsWav]' passed (0.076 seconds).
+Test Case '-[GildongmuTests.SettingsPopTests testFactsAreValidJsonWithTheKeysTheEngineReads]' started.
+Test Case '-[GildongmuTests.SettingsPopTests testFactsAreValidJsonWithTheKeysTheEngineReads]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.SettingsPopTests testFrameMatchesAndroidDialog]' started.
+Test Case '-[GildongmuTests.SettingsPopTests testFrameMatchesAndroidDialog]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.SettingsPopTests testOverlayRowSpeaksLiveActivity]' started.
+Test Case '-[GildongmuTests.SettingsPopTests testOverlayRowSpeaksLiveActivity]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.SettingsPopTests testOvlSwitchDefaultsOnAndRemembersOff]' started.
+Test Case '-[GildongmuTests.SettingsPopTests testOvlSwitchDefaultsOnAndRemembersOff]' passed (0.004 seconds).
+Test Case '-[GildongmuTests.SettingsPopTests testWidgetGuideHasBackButtonAndSteps]' started.
+Test Case '-[GildongmuTests.SettingsPopTests testWidgetGuideHasBackButtonAndSteps]' passed (0.001 seconds).
+Test Suite 'SettingsPopTests' passed at 2026-12-07 21:47:25.905.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.086 (0.088) seconds
+Test Suite 'ShareAnimTests' started at 2026-12-07 21:47:25.905.
+Test Case '-[GildongmuTests.ShareAnimTests testDifferentSeedsGiveDifferentPlans]' started.
+Test Case '-[GildongmuTests.ShareAnimTests testDifferentSeedsGiveDifferentPlans]' passed (0.002 seconds).
+Test Case '-[GildongmuTests.ShareAnimTests testEncodeMakesAnimatedGif]' started.
+Test Case '-[GildongmuTests.ShareAnimTests testEncodeMakesAnimatedGif]' passed (0.036 seconds).
+Test Case '-[GildongmuTests.ShareAnimTests testLoopIsSeamless]' started.
+Test Case '-[GildongmuTests.ShareAnimTests testLoopIsSeamless]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.ShareAnimTests testMarkerPosition]' started.
+Test Case '-[GildongmuTests.ShareAnimTests testMarkerPosition]' passed (0.009 seconds).
+Test Case '-[GildongmuTests.ShareAnimTests testPlanIsDeterministicAndInRange]' started.
+Test Case '-[GildongmuTests.ShareAnimTests testPlanIsDeterministicAndInRange]' passed (0.004 seconds).
+Test Suite 'ShareAnimTests' passed at 2026-12-07 21:47:25.980.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.051 (0.075) seconds
+Test Suite 'SwipeCoreTests' started at 2026-12-07 21:47:25.981.
+Test Case '-[GildongmuTests.SwipeCoreTests testFires]' started.
+Test Case '-[GildongmuTests.SwipeCoreTests testFires]' passed (0.004 seconds).
+Test Case '-[GildongmuTests.SwipeCoreTests testInfoParse]' started.
+Test Case '-[GildongmuTests.SwipeCoreTests testInfoParse]' passed (0.020 seconds).
+Test Case '-[GildongmuTests.SwipeCoreTests testNoteRideTabName]' started.
+Test Case '-[GildongmuTests.SwipeCoreTests testNoteRideTabName]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.SwipeCoreTests testRubberBandShift]' started.
+Test Case '-[GildongmuTests.SwipeCoreTests testRubberBandShift]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.SwipeCoreTests testSkeletonKeepsTableAndOwnSwDropsIt]' started.
+Test Case '-[GildongmuTests.SwipeCoreTests testSkeletonKeepsTableAndOwnSwDropsIt]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.SwipeCoreTests testTablePickAndNote]' started.
+Test Case '-[GildongmuTests.SwipeCoreTests testTablePickAndNote]' passed (0.121 seconds).
+Test Suite 'SwipeCoreTests' passed at 2026-12-07 21:47:26.132.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.147 (0.151) seconds
+Test Suite 'TapGateTests' started at 2026-12-07 21:47:26.133.
+Test Case '-[GildongmuTests.TapGateTests testClockGoingBackwardsDoesNotLockForever]' started.
+Test Case '-[GildongmuTests.TapGateTests testClockGoingBackwardsDoesNotLockForever]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.TapGateTests testPassesAfterWindowAndForOtherKeys]' started.
+Test Case '-[GildongmuTests.TapGateTests testPassesAfterWindowAndForOtherKeys]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.TapGateTests testSecondTapInsideWindowIsBlocked]' started.
+Test Case '-[GildongmuTests.TapGateTests testSecondTapInsideWindowIsBlocked]' passed (0.001 seconds).
+Test Suite 'TapGateTests' passed at 2026-12-07 21:47:26.151.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.002 (0.018) seconds
+Test Suite 'WidgetLeftTests' started at 2026-12-07 21:47:26.151.
+Test Case '-[GildongmuTests.WidgetLeftTests testBodyParseSig]' started.
+Test Case '-[GildongmuTests.WidgetLeftTests testBodyParseSig]' passed (0.002 seconds).
+Test Case '-[GildongmuTests.WidgetLeftTests testGeoSub]' started.
+Test Case '-[GildongmuTests.WidgetLeftTests testGeoSub]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.WidgetLeftTests testMyItems]' started.
+Test Case '-[GildongmuTests.WidgetLeftTests testMyItems]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.WidgetLeftTests testNext]' started.
+Test Case '-[GildongmuTests.WidgetLeftTests testNext]' passed (0.002 seconds).
+Test Suite 'WidgetLeftTests' passed at 2026-12-07 21:47:26.267.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.006 (0.116) seconds
+Test Suite 'WlCoreTests' started at 2026-12-07 21:47:26.268.
+Test Case '-[GildongmuTests.WlCoreTests testCleanName]' started.
+Test Case '-[GildongmuTests.WlCoreTests testCleanName]' passed (0.002 seconds).
+Test Case '-[GildongmuTests.WlCoreTests testEditDeleteAndMidnight]' started.
+Test Case '-[GildongmuTests.WlCoreTests testEditDeleteAndMidnight]' passed (0.016 seconds).
+Test Case '-[GildongmuTests.WlCoreTests testFullAndBadInputs]' started.
+Test Case '-[GildongmuTests.WlCoreTests testFullAndBadInputs]' passed (0.004 seconds).
+Test Case '-[GildongmuTests.WlCoreTests testSettingsFactsDefault]' started.
+Test Case '-[GildongmuTests.WlCoreTests testSettingsFactsDefault]' passed (0.001 seconds).
+Test Case '-[GildongmuTests.WlCoreTests testSwitchAndAddFlow]' started.
+Test Case '-[GildongmuTests.WlCoreTests testSwitchAndAddFlow]' passed (0.022 seconds).
+Test Suite 'WlCoreTests' passed at 2026-12-07 21:47:26.316.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.044 (0.049) seconds
+Test Suite 'GildongmuTests.xctest' passed at 2026-12-07 21:47:26.332.
+	 Executed 111 tests, with 0 failures (0 unexpected) in 2.861 (4.377) seconds
+Test Suite 'All tests' passed at 2026-12-07 21:47:26.332.
+	 Executed 111 tests, with 0 failures (0 unexpected) in 2.861 (4.379) seconds
+2026-12-07 21:47:28.256 xcodebuild[1816:9430] [MT] IDETestOperationsObserverDebug: 254.842 elapsed -- Testing started completed.
+2026-12-07 21:47:28.256 xcodebuild[1816:9430] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-07 21:47:28.257 xcodebuild[1816:9430] [MT] IDETestOperationsObserverDebug: 254.842 sec, +254.842 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/subway-app-ios/subway-app-ios/build/result.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
