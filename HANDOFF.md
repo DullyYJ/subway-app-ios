@@ -1,12 +1,20 @@
 # 길동무 iOS — HANDOFF
 
-최종 갱신: 2026-12-07 (기능 대조 2차 — 아래 '2026-12-07' 절)
+최종 갱신: 2026-12-07 (안드로이드 s500~s505 따라잡기 — 아래 첫 절)
 
 ## 한눈에
 - 부모 앱: 이 저장소(DullyYJ/subway-app-ios), SwiftUI. 안드로이드 원본은 DullyYJ/subway-app (branch native-shell).
 - 키즈 앱: DullyYJ/gildongmu-kids-ios (SwiftUI 1차 완성, 시뮬레이터 실행 확인: 가족대화·퀘스트·홈 장면·설정). CI가 이 저장소를 `parent/`로 받아 tools/vendor.sh로 Core·UI·Scene·chars3d를 복사해 쓴다.
 - 원칙: 앱은 그리기만, 계산은 엔진(서버). 화면 JSON은 Cloudflare Worker가 내려준다. 메인 스레드 부하 0.
 - 맥이 없으므로 모든 빌드는 GitHub Actions(macos-latest).
+
+## 2026-12-07 안드로이드 s500~s505 따라잡기 (YJ: "ios버전도 똑같이 모든기능 구현해줘")
+- **s504 지나간 버스 카운트다운**(`BusCd.cdHold` · NodeView6): 흐르던 카운트다운이 이미 다 됐거나 60초 안이고, 몇 번째전은 그대로인데 새 값이 더 길면(5분 안) 처음부터 다시 세지 않는다(공공 API 의 낡은 스냅샷 = 지나간 차). 정거장 수가 바뀌면 · 아직 한참 남은 차의 늘어난 값은 그대로. 시험 `BusCdTests`(+2, 안드로이드 ScreenJvmTest 와 같은 값).
+- **s505 다른 탭을 다녀오면 시간만 줄인다**(MapModel `holdCached` · `busHeld`): iOS 는 탭을 옮길 때마다 MapTab 이 새로 만들어져 곧바로 다시 받았다(숫자가 처음으로 돌아감). 이제 이번 실행에서 받은 같은 자리 · 같은 보기 화면이 5분 안이면 다시 받지 않고 기억해 둔 화면에서 시간만 줄인다(버스/지하철을 바꿨다 돌아와도 같음). 5분이 지나면 평소 박자, 위치가 55m 넘게 바뀌면 · 당겨서 새로고침하면 바로 새로. 앱을 새로 켰을 때는 붙들지 않는다(`busSession`).
+- **s502 QR 링크 확인창**(KidsHub `pairAsk` · `confirmPair`): 밖에서 연 `gildongmu-kids://pair?k=` 링크는 '길동무 패밀리와 연결할까요?' 확인창의 [연결] 뒤에만 잇는다(안드로이드 confirmKidsJoin 과 같은 글). 앱 안 QR 찍기는 그대로. 안드로이드의 LaunchKey(밖에서 여는 인텐트 위조 막기)는 iOS 에 해당 구조가 없다(알림 · 위젯은 앱 안에서만 처리).
+- **s500 탄 버스 번호 · 환승 대기 장면 · 출퇴근 환승역**: `RideLoop.rideJson` 에 `bus:["991",…]`(state.eta.nodes 의 lineName, `busNos`) → 결과 카드 · 브리핑이 고른 번호로(엔진 resRideBus). `sceneJson` 에 `xw`(환승역에서 다음 열차 기다리는 장면) · `eta`(s456 도착 예정, 빠져 있던 것). 출퇴근: `CmCore.pk` 에 `via` · `eVia`(지하철역 이름만, 버스 · 장소는 찾지 않음 — CpkCore), 설정 사실 `cmv:1` → 엔진이 '+ 환승할 역 정하기' 를 그린다. [출근하기] = `/commute-brief` route.via(`CmCore.parseVia`) → `HomeModel.setVia` → 그때의 출발 · 도착이 그대로일 때만 경로 질의에 `&via=`. 탑승 중 앞 열차 규칙(②④)은 iOS 가 /ride-standby 를 부르므로 운영 엔진 그대로. 시험 `RideBusTests`.
+- **s501 시작 화면 직접 광고**(`Sources/Core/AdCore.swift` · `Sources/UI/SplashAd.swift`): 안드로이드와 같은 규칙(https 만 · 그림 종류 · 1.5MB · 크기/비율 검사 · 줄여 읽기 · 하루 횟수 · 비중 돌림 · 20분에 한 번 목록 · 켜고 5초 뒤 받기 · 받아 둔 그림만). 켤 때 한 번(탑승 안내 중 · 가족 화면으로 켤 때 제외) 전체 화면 위 아래 20% 칸에 광고 + '광고' 표시, 위쪽은 '우리들의 길동무'. 2초 뒤 0.7초 녹아 사라짐 · 광고 칸을 누르면 링크, 그 밖은 닫기. 서버 KV `app-ad` 가 비어 있어 지금은 뜨지 않는다. ★ iOS 에는 안드로이드의 오프닝(친구 셋 인사 장면 s299)이 아직 없어서 광고는 앱 이름 위에 뜬다 — 오프닝을 옮기면 그 아래 칸으로 합칠 것. 시험 `AdCoreTests`(AdJvmTest 와 같은 값).
+- s503(맛집 추천 1km)은 엔진만 — 앱 변경 없음.
 
 ## 2026-12-07 기능 대조 2차 (YJ: "다른 기능도 똑같은지 점검 및 구현해줘")
 - **대조 방법**: 엔진(engine/*.js)이 내보내는 모든 행동(act v)을 뽑아 안드로이드(native/shell)와 iOS 가 각각 처리하는지 글자 그대로 비교 + 안드로이드 HANDOFF s461~s499 의 앱 쪽 항목 대조. 안드로이드만 처리하던 것: `mp.find` · 지하철 `mp.loc` · `rd.stop` · `rh.ld.m./g.` · `rh.room.` (`wk.*` 는 안드로이드도 안 쓰는 옛 도보 시트라 제외).
